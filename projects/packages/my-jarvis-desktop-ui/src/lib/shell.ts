@@ -46,7 +46,7 @@ export interface DocItem {
     group: string;
     updated: string;
     body: string;
-    versions: { label: string; time: string; author: string }[];
+    versions: { id: string; label: string; time: string; author: string }[];
 }
 
 export interface SpaceObject {
@@ -120,6 +120,7 @@ export interface AccountDef {
 export interface ConversationDef {
     id: string;
     title: string;
+    kind: "direct" | "group" | "assistant";
     preview: string;
     time: string;
     unread: number;
@@ -129,8 +130,8 @@ export interface ConversationDef {
     pinned: boolean;
 }
 
-export interface MessageDef {
-    id: number;
+export interface ChatMessage {
+    id: string;
     role: "user" | "agent" | "system";
     text: string;
     time: string;
@@ -152,14 +153,14 @@ export interface AgentDef {
 }
 
 const MODULES: ModuleDef[] = [
-    { id: "messages", label: "Messages", icon: "nav.chat", status: "missing", dot: true, capability: "jarvis:im" },
+    { id: "messages", label: "Messages", icon: "nav.chat", status: "ready", dot: true, capability: "jarvis:im" },
     { id: "mail", label: "Mail", icon: "action.mail", status: "missing", dot: false, capability: "jarvis:mail" },
-    { id: "docs", label: "Docs", icon: "file.document", status: "missing", dot: false, capability: "jarvis:doc" },
+    { id: "docs", label: "Docs", icon: "file.document", status: "ready", dot: false, capability: "jarvis:doc" },
     { id: "space", label: "Space", icon: "file.folder", status: "partial", dot: false, capability: "jarvis:space" },
     { id: "agents", label: "Agents", icon: "feature.assistant", status: "ready", dot: false, capability: "jarvis:agent" },
-    { id: "calendar", label: "Calendar", icon: "action.calendar", status: "missing", dot: false, capability: "jarvis:calendar" },
-    { id: "meetings", label: "Meetings", icon: "media.camera", status: "missing", dot: false, capability: "jarvis:meeting" },
-    { id: "contacts", label: "Contacts", icon: "nav.contacts", status: "missing", dot: false, capability: "jarvis:contact" },
+    { id: "calendar", label: "Calendar", icon: "action.calendar", status: "ready", dot: false, capability: "jarvis:calendar" },
+    { id: "meetings", label: "Meetings", icon: "media.camera", status: "ready", dot: false, capability: "jarvis:meeting" },
+    { id: "contacts", label: "Contacts", icon: "nav.contacts", status: "ready", dot: false, capability: "jarvis:contact" },
     { id: "dev", label: "Developer", icon: "develop.terminal", status: "ready", dot: false, capability: "jarvis (aggregate)" },
 ];
 
@@ -196,64 +197,6 @@ const ACCOUNTS: AccountDef[] = [
         role: "admin",
         workspace: "Acme",
         tone: "green",
-    },
-];
-
-const CONVERSATIONS: ConversationDef[] = [
-    {
-        id: "c1",
-        title: "Chief",
-        preview: "Summary done, draft ready — sending needs your approval.",
-        time: "10:54",
-        unread: 2,
-        group: "Pinned",
-        initials: "C",
-        tone: "green",
-        pinned: true,
-    },
-    {
-        id: "c2",
-        title: "Quarterly report",
-        preview: "You: summarize the Q3 numbers for the review.",
-        time: "09:41",
-        unread: 0,
-        group: "Today",
-        initials: "Q",
-        tone: "blue",
-        pinned: false,
-    },
-    {
-        id: "c3",
-        title: "Release notes agent",
-        preview: "Agent: three items still block the release.",
-        time: "09:02",
-        unread: 5,
-        group: "Today",
-        initials: "R",
-        tone: "violet",
-        pinned: false,
-    },
-    {
-        id: "c4",
-        title: "Zhang Ming",
-        preview: "Mail draft is waiting in Mail.",
-        time: "Yesterday",
-        unread: 0,
-        group: "Today",
-        initials: "Z",
-        tone: "amber",
-        pinned: false,
-    },
-    {
-        id: "c5",
-        title: "SMS bridge",
-        preview: "Delivery receipt confirmed.",
-        time: "Yesterday",
-        unread: 0,
-        group: "Earlier",
-        initials: "S",
-        tone: "slate",
-        pinned: false,
     },
 ];
 
@@ -304,21 +247,9 @@ const AGENTS: AgentDef[] = [
 
 const MODEL_CATALOG: string[] = ["fast", "balanced", "reasoning"];
 
-const MESSAGES: MessageDef[] = [
-    { id: 1, role: "user", text: "Summarize the quarterly report and draft a reply to Zhang Ming.", time: "10:51" },
-    { id: 2, role: "agent", text: "Summary is ready in Docs. The draft reply is written and attached to a pending mail action.", time: "10:52" },
-    { id: 3, role: "system", text: "mj.agent.turn finished · mj.mail.send awaits approval", time: "10:53" },
-    { id: 4, role: "agent", text: "Approve the mail action on the right and I will send it.", time: "10:53" },
-];
-
 const NOTES: Record<string, string> = {
-    messages: "Conversations appear here once a channel is connected.",
     mail: "Your inbox appears here once a mail account is connected.",
-    docs: "Documents are stored in the local database once the contract lands.",
     space: "Asset hosting exists in the runtime; the public contract is pending.",
-    calendar: "Events and reminders appear here once the contract lands.",
-    meetings: "Meeting details and minutes appear here once the contract lands.",
-    contacts: "People resolve through contacts once the contract lands.",
 };
 
 // Factory helpers keep VMZ class-field initializers as call expressions.
@@ -329,14 +260,6 @@ export function defaultModules(): ModuleDef[] {
 
 export function defaultAccounts(): AccountDef[] {
     return ACCOUNTS;
-}
-
-export function defaultConversations(): ConversationDef[] {
-    return CONVERSATIONS;
-}
-
-export function defaultMessages(): MessageDef[] {
-    return MESSAGES;
 }
 
 export function defaultAgents(): AgentDef[] {
@@ -446,41 +369,6 @@ export function defaultMails(): MailItem[] {
     return MAIL_ITEMS;
 }
 
-const DOCS: DocItem[] = [
-    {
-        id: "doc1",
-        title: "Quarterly report",
-        group: "Recent",
-        updated: "Today 10:52",
-        body: "# Q3 summary\n\nMargin lifted 12% in the second half.\n\n- Costs held flat\n- Revenue mix shifted to recurring",
-        versions: [
-            { label: "v4 · assistant summary", time: "10:52", author: "Chief" },
-            { label: "v3 · numbers refresh", time: "09:30", author: "me" },
-            { label: "v2 · outline", time: "Mon", author: "me" },
-        ],
-    },
-    {
-        id: "doc2",
-        title: "Release notes 2.4",
-        group: "Shared",
-        updated: "Today 08:40",
-        body: "# Release notes\n\nThree items still block the release; two are contract tests.",
-        versions: [{ label: "v2 · blockers section", time: "08:40", author: "Release notes agent" }],
-    },
-    {
-        id: "doc3",
-        title: "Storage layout notes",
-        group: "Recent",
-        updated: "Yesterday",
-        body: "# `.yydx` layout\n\nMain file keeps pages and records; objects over 1 KiB go to the content-addressed tree.",
-        versions: [{ label: "v7 · wording", time: "Yesterday", author: "me" }],
-    },
-];
-
-export function defaultDocs(): DocItem[] {
-    return DOCS;
-}
-
 const SPACES: SpaceItem[] = [
     {
         id: "7f3ac91d54b84f0a93cd0e21b6a4d5c8",
@@ -509,56 +397,8 @@ export function defaultSpaces(): SpaceItem[] {
     return SPACES;
 }
 
-const CALENDAR_EVENTS: CalendarEvent[] = [
-    { id: "e1", day: 2, start: "09:30", end: "10:00", title: "Standup", where: "Bridge", attendees: 6, tone: "blue" },
-    { id: "e2", day: 2, start: "14:00", end: "15:30", title: "Q3 review", where: "Room 4", attendees: 9, tone: "green" },
-    { id: "e3", day: 3, start: "11:00", end: "11:30", title: "1:1 with Chen", where: "Call", attendees: 2, tone: "violet" },
-    { id: "e4", day: 4, start: "10:00", end: "12:00", title: "Release sync", where: "Bridge", attendees: 8, tone: "amber" },
-];
-
-export function defaultCalendarEvents(): CalendarEvent[] {
-    return CALENDAR_EVENTS;
-}
-
-const MEETINGS: MeetingItem[] = [
-    {
-        id: "mt1",
-        title: "Q3 review",
-        when: "Thu 14:00",
-        organizer: "Zhang Ming",
-        attendees: 9,
-        agenda: ["Margin lift breakdown", "Cost lines", "Next-quarter forecast"],
-        minutes: "",
-        status: "scheduled",
-    },
-    {
-        id: "mt2",
-        title: "Release sync",
-        when: "Mon 10:00 (past)",
-        organizer: "me",
-        attendees: 8,
-        agenda: ["Blocker triage", "Go / no-go"],
-        minutes: "Three blockers confirmed; two contract tests assigned. Chief drafted the follow-up mail.",
-        status: "past",
-    },
-];
-
-export function defaultMeetings(): MeetingItem[] {
-    return MEETINGS;
-}
-
-const CONTACTS: ContactItem[] = [
-    { id: "p1", name: "Zhang Ming", title: "Finance lead", dept: "Finance", email: "zhang@acme.example", phone: "+86 138-0000-0001", initials: "Z", tone: "amber" },
-    { id: "p2", name: "Lin Wan", title: "Product", dept: "Product", email: "lin@acme.example", phone: "+86 138-0000-0002", initials: "L", tone: "blue" },
-    { id: "p3", name: "Chen Mo", title: "Engineering", dept: "Platform", email: "chen@acme.example", phone: "+86 138-0000-0003", initials: "C", tone: "violet" },
-];
-
-export function defaultContacts(): ContactItem[] {
-    return CONTACTS;
-}
-
 const ADMIN_SECTIONS: AdminSection[] = [
-    { id: "org", label: "Organization", icon: "nav.contacts", note: "Department tree and members need `jarvis:org` (gap). Data plane is host-owned." },
+    { id: "org", label: "Organization", icon: "nav.contacts", note: "Department tree and members come from `jarvis:org` and `jarvis:contact`." },
     { id: "approvals", label: "Approvals", icon: "action.shield", note: "Agent capability approval queue needs the policy plane (not built)." },
     { id: "devices", label: "Devices", icon: "hardware.laptop", note: "Device list shows host-reported sessions; bulk kick requires confirmation." },
     { id: "billing", label: "Billing & quota", icon: "action.credit", note: "Ledger read endpoint is pending; prototype numbers only." },

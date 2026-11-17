@@ -10,6 +10,9 @@
       </button>
     </div>
     <div class="list__scroll">
+      <p v-if="loading" class="list__note">Loading conversations…</p>
+      <p v-else-if="error" class="list__note list__note--error">{{ error }}</p>
+      <p v-else-if="conversations.length === 0" class="list__note">No conversations yet.</p>
       <div
         v-for="c in conversations"
         :key="c.id"
@@ -164,6 +167,15 @@
 .list__row--on .list__title {
   color: var(--accent-ink);
 }
+.list__note {
+  margin: 14px 10px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-3);
+}
+.list__note--error {
+  color: var(--danger);
+}
 </style>
 
 <script client>
@@ -171,6 +183,8 @@ export default class ConversationList {
   static __vmzHostBox = "contents";
   public conversations: unknown[] = [];
   public activeId = "";
+  public loading = false;
+  public error = "";
   public onSelect: ((id: string) => void) | null = null;
 
   rowClass(id: string): string {

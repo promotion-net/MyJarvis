@@ -3,10 +3,17 @@
     <ConversationList
       :conversations="conversations"
       :active-id="activeConversation"
+      :loading="loading"
+      :error="error"
       :on-select="onSelect"
     />
     <ChatView
       :messages="messages"
+      :title="title"
+      :subtitle="subtitle"
+      :initials="initials"
+      :sending="sending"
+      :on-send="onSend"
       :on-toggle-detail="onToggleDetail"
     />
     <DetailPanel
@@ -30,8 +37,15 @@ export default class AssistantPane {
   public conversations: unknown[] = [];
   public messages: unknown[] = [];
   public activeConversation = "";
+  public title = "Chief";
+  public subtitle = "";
+  public initials = "C";
+  public sending = false;
+  public loading = false;
+  public error = "";
   public detailOpen = true;
   public onSelect: ((id: string) => void) | null = null;
+  public onSend: ((text: string) => void) | null = null;
   public onToggleDetail: (() => void) | null = null;
   public onCloseDetail: (() => void) | null = null;
 }

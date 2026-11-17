@@ -1,7 +1,12 @@
 <template>
   <div class="pane">
     <aside class="meet__list">
-      <div class="meet__list_head"><b>Meetings</b></div>
+      <div class="meet__list_head">
+        <b>Meetings</b>
+        <button type="button" class="meet__list_new" @click="createMeeting">＋ New</button>
+      </div>
+      <p v-if="loading" class="meet__list_note">Loading meetings…</p>
+      <p v-else-if="error" class="meet__list_note meet__list_note--error">{{ error }}</p>
       <button
         v-for="m in meetings"
         :key="m.id"
@@ -27,18 +32,19 @@
         <li v-for="(a, i) in activeMeeting.agenda" :key="i">{{ a }}</li>
       </ul>
       <h4>Related calendar event</h4>
-      <p class="meet__detail_line">Linked once `jarvis:calendar` lands.</p>
+      <p class="meet__detail_line">Calendar events link by title when both exist.</p>
     </section>
     <aside v-if="activeMeeting" class="meet__minutes">
       <div class="meet__minutes_head">
         <b>Minutes</b>
+        <button type="button" :disabled="busy" @click="saveMinutes">Save</button>
         <button type="button" :disabled="busy" @click="draftMinutes">
           {{ busy ? "Drafting…" : "Draft with assistant" }}
         </button>
       </div>
       <textarea class="meet__minutes_area" :value="minutes" @input="onMinutes" placeholder="Minutes appear here; the assistant can draft from the agenda."></textarea>
       <p v-if="status" class="meet__minutes_status">{{ status }}</p>
-      <p class="meet__minutes_note">Minutes save into Docs when the doc contract lands.</p>
+      <p class="meet__minutes_note">Saving archives the minutes on this meeting and marks it past.</p>
     </aside>
   </div>
 </template>
@@ -59,9 +65,24 @@
   background: var(--panel);
   border-right: 1px solid var(--line);
 }
+.meet__list_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .meet__list_head b {
   font-size: 15px;
   padding: 0 8px 10px;
+}
+.meet__list_new {
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-radius: 8px;
+  padding: 4px 9px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  cursor: pointer;
 }
 .meet__list_row {
   display: flex;
@@ -90,10 +111,13 @@
   color: var(--text-3);
 }
 .meet__list_note {
-  margin: auto 8px 4px;
+  margin: 8px;
   font-size: 11px;
   line-height: 1.45;
   color: var(--text-3);
+}
+.meet__list_note--error {
+  color: var(--danger);
 }
 .meet__detail {
   flex: 1 1 0;
@@ -205,19 +229,54 @@
 
 <script client>
 import { mj } from "@my-jarvis/sdk";
-import { defaultMeetings } from "../lib/shell.js";
 import type { MeetingItem } from "../lib/shell.js";
+import { loadMeetings } from "../lib/runtime.js";
 
 export default class MeetingsPane {
   static __vmzHostBox = "contents";
-  public meetings: MeetingItem[] = defaultMeetings();
-  public active = "mt1";
+  public meetings: MeetingItem[] = [];
+  public active = "";
   public minutes = "";
   public busy = false;
+  public loading = false;
   public status = "";
+  public error = "";
+
+  onMount() {
+    if (typeof window === "undefined") return;
+    void this.reload();
+  }
 
   get activeMeeting(): MeetingItem | null {
     return this.meetings.find((m) => m.id === this.active) ?? null;
+  }
+
+  async reload() {
+    this.loading = true;
+    this.error = "";
+    try {
+      this.meetings = await loadMeetings();
+      if (!this.meetings.some((m) => m.id === this.active)) {
+        this.active = this.meetings[0] ? this.meetings[0].id : "";
+        this.minutes = this.activeMeeting ? this.activeMeeting.minutes : "";
+      }
+    } catch (err) {
+      this.meetings = [];
+      this.error = "jarvis:meeting · list failed · " + String(err);
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async createMeeting() {
+    try {
+      const created = await mj.meeting.create({ title: "New meeting", attendees: 1 });
+      await this.reload();
+      this.active = created.id;
+      this.minutes = "";
+    } catch (err) {
+      this.error = "jarvis:meeting · create failed · " + String(err);
+    }
   }
 
   rowClass(id: string): string {
@@ -235,6 +294,22 @@ export default class MeetingsPane {
     this.minutes = (event.target as HTMLTextAreaElement).value;
   }
 
+  async saveMinutes() {
+    const meeting = this.activeMeeting;
+    if (!meeting || this.busy) return;
+    this.busy = true;
+    this.status = "Saving minutes…";
+    try {
+      await mj.meeting.saveMinutes({ meetingId: meeting.id, minutes: this.minutes });
+      await this.reload();
+      this.status = "Minutes archived.";
+    } catch (err) {
+      this.status = "jarvis:meeting · saveMinutes failed · " + String(err);
+    } finally {
+      this.busy = false;
+    }
+  }
+
   /** Assistant minutes draft through the real dispatch path. */
   async draftMinutes() {
     const meeting = this.activeMeeting;
@@ -247,7 +322,7 @@ export default class MeetingsPane {
         profile: "fast",
       });
       this.minutes = done.text;
-      this.status = "Draft ready — saving into Docs waits for the doc contract.";
+      this.status = "Draft ready — save to archive it.";
     } catch (err) {
       this.status = "jarvis:llm · complete failed · " + String(err);
     } finally {

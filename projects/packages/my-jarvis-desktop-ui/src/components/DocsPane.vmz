@@ -18,7 +18,10 @@
           <i>{{ d.updated }}</i>
         </button>
       </template>
-      <p class="docs__tree_note">Editing is local until `jarvis:doc` lands; versions are session-only.</p>
+      <p v-if="loading" class="docs__tree_note">Loading documents…</p>
+      <p v-else-if="error" class="docs__tree_note docs__tree_note--error">{{ error }}</p>
+      <p v-else-if="docs.length === 0" class="docs__tree_note">No documents yet. Create one to start editing.</p>
+      <p v-else class="docs__tree_note">Documents persist in the local `.yydx` database of this app.</p>
     </aside>
     <section class="docs__editor">
       <header class="docs__editor_head">
@@ -45,6 +48,7 @@
         <p v-for="(line, i) in previewLines" :key="i" :class="previewClass(line)">{{ plainLine(line) }}</p>
       </div>
       <footer class="docs__editor_foot">
+        <button type="button" :disabled="!activeDoc || working" @click="saveDoc">Save</button>
         <button type="button" :disabled="!activeDoc || working" @click="continueDoc">
           {{ working ? "Assistant…" : "Continue with assistant" }}
         </button>
@@ -54,11 +58,18 @@
     </section>
     <aside v-if="activeDoc" class="docs__versions">
       <b>Versions</b>
-      <div v-for="v in activeDoc.versions" :key="v.label" class="docs__versions_row">
+      <button
+        v-for="v in activeDoc.versions"
+        :key="v.id"
+        type="button"
+        class="docs__versions_row"
+        :disabled="working"
+        @click="restore(v.id)"
+      >
         <span>{{ v.label }}</span>
         <i>{{ v.time }} · {{ v.author }}</i>
-      </div>
-      <p class="docs__versions_note">Rollback needs the doc contract.</p>
+      </button>
+      <p class="docs__versions_note">Select a version to restore it as a new revision.</p>
     </aside>
   </div>
 </template>
@@ -263,6 +274,19 @@
   padding: 8px 10px;
   border: 1px solid var(--line);
   border-radius: 8px;
+  background: var(--panel);
+  text-align: left;
+  cursor: pointer;
+}
+.docs__versions_row:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+.docs__versions_row:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.docs__tree_note--error {
+  color: var(--danger);
 }
 .docs__versions_row span {
   font-size: 12.5px;
@@ -282,18 +306,23 @@
 
 <script client>
 import { mj } from "@my-jarvis/sdk";
-import { defaultDocs } from "../lib/shell.js";
 import type { DocItem } from "../lib/shell.js";
-
-let nextDoc = 1;
+import { loadDocs, toDocItem } from "../lib/runtime.js";
 
 export default class DocsPane {
   static __vmzHostBox = "contents";
-  public docs: DocItem[] = defaultDocs();
-  public active = "doc1";
+  public docs: DocItem[] = [];
+  public active = "";
   public mode = "edit";
   public working = false;
+  public loading = false;
   public status = "";
+  public error = "";
+
+  onMount() {
+    if (typeof window === "undefined") return;
+    void this.reload();
+  }
 
   get groups(): string[] {
     const seen: string[] = [];
@@ -335,16 +364,46 @@ export default class DocsPane {
     return line.slice(i);
   }
 
-  pickDoc(id: string) {
-    this.active = id;
-    this.status = "";
+  async reload() {
+    this.loading = true;
+    this.error = "";
+    try {
+      this.docs = await loadDocs();
+      if (!this.docs.some((d) => d.id === this.active)) this.active = this.docs[0] ? this.docs[0].id : "";
+    } catch (err) {
+      this.docs = [];
+      this.error = "jarvis:doc · list failed · " + String(err);
+    } finally {
+      this.loading = false;
+    }
   }
 
-  createDoc() {
-    const id = "new" + nextDoc++;
-    this.docs = [...this.docs, { id, title: "Untitled", group: "Recent", updated: "now", body: "# Untitled\n", versions: [{ label: "v1 · created", time: "now", author: "me" }] }];
+  async pickDoc(id: string) {
     this.active = id;
-    this.mode = "edit";
+    this.status = "";
+    try {
+      const detail = await mj.doc.get({ docId: id });
+      const versions = await mj.doc.versions({ docId: id });
+      this.docs = this.docs.map((d) =>
+        d.id === id
+          ? toDocItem(detail, versions.map((v) => ({ id: v.id, label: v.label, time: "", author: v.author })))
+          : d,
+      );
+    } catch (err) {
+      this.status = "jarvis:doc · get failed · " + String(err);
+    }
+  }
+
+  async createDoc() {
+    this.status = "";
+    try {
+      const doc = await mj.doc.create({ group: "Recent" });
+      this.docs = [toDocItem(doc), ...this.docs];
+      this.active = doc.id;
+      this.mode = "edit";
+    } catch (err) {
+      this.status = "jarvis:doc · create failed · " + String(err);
+    }
   }
 
   rename(event: Event) {
@@ -357,18 +416,58 @@ export default class DocsPane {
     this.docs = this.docs.map((d) => (d.id === this.active ? { ...d, body: value, updated: "now" } : d));
   }
 
-  /** Assistant continuation through the real dispatch path. */
+  async saveDoc() {
+    const doc = this.activeDoc;
+    if (!doc || this.working) return;
+    this.working = true;
+    this.status = "Saving…";
+    try {
+      const saved = await mj.doc.save({ docId: doc.id, title: doc.title, body: doc.body });
+      await this.reload();
+      this.active = saved.id;
+      this.status = "Saved revision " + saved.revision;
+    } catch (err) {
+      this.status = "jarvis:doc · save failed · " + String(err);
+    } finally {
+      this.working = false;
+    }
+  }
+
+  async restore(versionId: string) {
+    const doc = this.activeDoc;
+    if (!doc || this.working) return;
+    this.working = true;
+    this.status = "Restoring…";
+    try {
+      const restored = await mj.doc.restore({ docId: doc.id, versionId });
+      await this.reload();
+      this.active = restored.id;
+      this.status = "Restored as revision " + restored.revision;
+    } catch (err) {
+      this.status = "jarvis:doc · restore failed · " + String(err);
+    } finally {
+      this.working = false;
+    }
+  }
+
+  /** Assistant continuation lands through the real document save path. */
   async continueDoc() {
     const doc = this.activeDoc;
     if (!doc || this.working) return;
     this.working = true;
     this.status = "Asking the assistant to continue…";
     try {
-      const done = await mj.llm.complete({ messages: [{ role: "user", content: "Continue this document in the same style, adding two sentences:\n\n" + doc.body }], profile: "fast" });
-      this.docs = this.docs.map((d) => (d.id === doc.id ? { ...d, body: d.body + "\n" + done.text, updated: "now", versions: [{ label: "v· assistant continue", time: "now", author: "Chief" }, ...d.versions] } : d));
-      this.status = "Continuation appended (local until the doc contract lands).";
+      const done = await mj.llm.complete({
+        messages: [{ role: "user", content: "Continue this document in the same style, adding two sentences:\n\n" + doc.body }],
+        profile: "fast",
+      });
+      const body = doc.body + "\n" + done.text;
+      const saved = await mj.doc.save({ docId: doc.id, body });
+      await this.reload();
+      this.active = saved.id;
+      this.status = "Continuation saved as revision " + saved.revision;
     } catch (err) {
-      this.status = "jarvis:llm · complete failed · " + String(err);
+      this.status = "jarvis:doc · continue failed · " + String(err);
     } finally {
       this.working = false;
     }
@@ -380,7 +479,10 @@ export default class DocsPane {
     this.working = true;
     this.status = "Summarizing…";
     try {
-      const done = await mj.llm.complete({ messages: [{ role: "user", content: "Summarize in one sentence:\n\n" + doc.body }], profile: "fast" });
+      const done = await mj.llm.complete({
+        messages: [{ role: "user", content: "Summarize in one sentence:\n\n" + doc.body }],
+        profile: "fast",
+      });
       this.status = done.text;
     } catch (err) {
       this.status = "jarvis:llm · complete failed · " + String(err);

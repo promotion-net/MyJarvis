@@ -15,7 +15,7 @@
           @click="pickLetter(l)"
         >{{ l }}</button>
       </div>
-      <p class="contacts__index_note">People directory sync needs `jarvis:contact` (gap).</p>
+      <p class="contacts__index_note">{{ summary }}</p>
     </aside>
     <section class="contacts__list">
       <button
@@ -49,10 +49,10 @@
         <dd>{{ activeContact.phone }}</dd>
       </dl>
       <div class="contacts__card_actions">
-        <button type="button" disabled title="Direct messaging needs a connected channel (jarvis:im gap)">Message</button>
-        <button type="button" disabled title="Composing mail needs jarvis:mail (gap)">Email</button>
+        <button type="button" disabled title="Direct messaging opens from Messages (jarvis:im)">Message</button>
+        <button type="button" disabled title="Composing mail needs jarvis:mail (not built)">Email</button>
       </div>
-      <p class="contacts__card_note">Contact records are local until the directory contract lands.</p>
+      <p class="contacts__card_note">Stored in the local `.yydx` database of this app.</p>
     </aside>
   </div>
 </template>
@@ -238,20 +238,55 @@
 </style>
 
 <script client>
-import { defaultContacts } from "../lib/shell.js";
+import { mj } from "@my-jarvis/sdk";
 import type { ContactItem } from "../lib/shell.js";
+import { loadContacts } from "../lib/runtime.js";
 
 export default class ContactsPane {
   static __vmzHostBox = "contents";
-  public contacts: ContactItem[] = defaultContacts();
-  public active = "p1";
+  public contacts: ContactItem[] = [];
+  public active = "";
   public dept = "";
   public letter = "";
+  public total = 0;
+  public unassigned = 0;
+  public loading = false;
+  public error = "";
+
+  onMount() {
+    if (typeof window === "undefined") return;
+    void this.reload();
+  }
+
+  get summary(): string {
+    if (this.loading) return "Loading directory…";
+    if (this.error) return this.error;
+    return this.total + " people · " + this.unassigned + " without department";
+  }
+
+  async reload() {
+    this.loading = true;
+    this.error = "";
+    try {
+      this.contacts = await loadContacts();
+      const tree = await mj.org.tree();
+      this.total = tree.total;
+      this.unassigned = tree.unassigned;
+      if (!this.contacts.some((c) => c.id === this.active)) {
+        this.active = this.contacts[0] ? this.contacts[0].id : "";
+      }
+    } catch (err) {
+      this.contacts = [];
+      this.error = "jarvis:contact · list failed · " + String(err);
+    } finally {
+      this.loading = false;
+    }
+  }
 
   get depts(): string[] {
     const seen: string[] = [];
     for (const c of this.contacts) {
-      if (!seen.includes(c.dept)) seen.push(c.dept);
+      if (c.dept && !seen.includes(c.dept)) seen.push(c.dept);
     }
     return seen.sort();
   }

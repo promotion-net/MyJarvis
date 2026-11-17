@@ -315,11 +315,30 @@ interface CallRow {
 
 const TEMPLATES: Record<string, string> = {
   "backend:provision": '{\n  "name": "demo"\n}',
-  "db:migrate": '{\n  "sql": "CREATE TABLE IF NOT EXISTS t (id INTEGER PRIMARY KEY)"\n}',
-  "db:query": '{\n  "sql": "SELECT 1 AS ok"\n}',
+  "db:migrate": '{\n  "vos": "table Note {\\n    @@id: utf8,\\n    body: utf8\\n}"\n}',
+  "db:query": '{\n  "vos": "Note.all().take($limit).collect()",\n  "params": { "limit": 20 }\n}',
   "server:route": '{\n  "path": "/demo"\n}',
   "llm:complete": '{\n  "messages": [{ "role": "user", "content": "ping" }],\n  "profile": "fast"\n}',
+  "agent:turn": '{\n  "messages": [{ "role": "user", "content": "ping" }],\n  "profile": "fast"\n}',
   "sms:send": '{\n  "to": "+8613800000000",\n  "text": "hello"\n}',
+  "im:conversations": "{}",
+  "im:me": "{}",
+  "im:messages": '{\n  "conversationId": "conv-chief",\n  "limit": 50\n}',
+  "im:send": '{\n  "conversationId": "conv-chief",\n  "sender": "me",\n  "role": "user",\n  "text": "hello"\n}',
+  "im:read": '{\n  "conversationId": "conv-chief"\n}',
+  "im:ensure": '{\n  "title": "Quarterly report",\n  "kind": "group"\n}',
+  "im:search": '{\n  "query": "hello"\n}',
+  "contact:list": "{}",
+  "contact:create": '{\n  "name": "Zhang Ming",\n  "title": "Finance lead",\n  "dept": "Finance"\n}',
+  "org:tree": "{}",
+  "doc:list": "{}",
+  "doc:create": '{\n  "title": "Quarterly report",\n  "group": "Recent"\n}',
+  "calendar:list": "{}",
+  "calendar:create": '{\n  "title": "Standup",\n  "day": 0,\n  "start": "09:30",\n  "end": "10:00"\n}',
+  "task:list": "{}",
+  "task:create": '{\n  "title": "Review Q3 numbers",\n  "due": "Thu"\n}',
+  "meeting:list": "{}",
+  "meeting:create": '{\n  "title": "Q3 review",\n  "when": "Thu 14:00",\n  "attendees": 9\n}',
 };
 
 let nextLogId = 1;

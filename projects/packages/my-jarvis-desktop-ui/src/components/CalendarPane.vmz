@@ -7,11 +7,12 @@
         <span :class="'dot dot--' + c.tone"></span>
         <span>{{ c.label }}</span>
       </label>
-      <p class="cal__side_note">Events are local preview until `jarvis:calendar` lands.</p>
+      <p class="cal__side_note">{{ error ? error : "Events persist in this app's local `.yydx` database." }}</p>
     </aside>
     <section class="cal__week">
       <header class="cal__week_head">
         <b>This week</b>
+        <button type="button" class="cal__week_new" @click="createEvent">＋ New event</button>
         <div class="cal__week_modes">
           <button type="button" :class="viewClass('day')" @click="view = 'day'">Day</button>
           <button type="button" :class="viewClass('week')" @click="view = 'week'">Week</button>
@@ -58,8 +59,9 @@
       <p class="cal__detail_time">{{ days[activeEvent.day] }} · {{ activeEvent.start }}–{{ activeEvent.end }}</p>
       <p class="cal__detail_line">Where: {{ activeEvent.where }}</p>
       <p class="cal__detail_line">Attendees: {{ activeEvent.attendees }}</p>
+      <button type="button" class="cal__detail_meeting" @click="removeEvent">Delete event</button>
       <button type="button" class="cal__detail_meeting" @click="openMeeting">Open meeting details</button>
-      <p class="cal__detail_note">Event CRUD and reminders need the calendar contract; assistant scheduling will draft events for confirmation.</p>
+      <p class="cal__detail_note">Assistant scheduling writes through `jarvis:calendar` and appears here after reload.</p>
     </aside>
   </div>
 </template>
@@ -128,6 +130,15 @@
   padding: 0 20px;
   border-bottom: 1px solid var(--line);
   background: var(--panel);
+}
+.cal__week_new {
+  border: 0;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  border-radius: 8px;
+  padding: 5px 10px;
+  font-size: 12px;
+  cursor: pointer;
 }
 .cal__week_modes {
   margin-left: auto;
@@ -283,16 +294,19 @@
 </style>
 
 <script client>
-import { defaultCalendarEvents } from "../lib/shell.js";
+import { mj } from "@my-jarvis/sdk";
 import type { CalendarEvent } from "../lib/shell.js";
+import { loadCalendar } from "../lib/runtime.js";
 
 export default class CalendarPane {
   static __vmzHostBox = "contents";
   public days = ["Mon", "Tue", "Wed", "Thu", "Fri"];
-  public events: CalendarEvent[] = defaultCalendarEvents();
+  public events: CalendarEvent[] = [];
   public view = "week";
-  public selectedDay = 2;
-  public active = "e2";
+  public selectedDay = 0;
+  public active = "";
+  public loading = false;
+  public error = "";
   public calendars = [
     { id: "work", label: "Work", tone: "blue", on: true },
     { id: "personal", label: "Personal", tone: "green", on: true },
@@ -300,8 +314,59 @@ export default class CalendarPane {
   ];
   public onOpenMeeting: (() => void) | null = null;
 
+  onMount() {
+    if (typeof window === "undefined") return;
+    void this.reload();
+  }
+
   get activeEvent(): CalendarEvent | null {
     return this.events.find((e) => e.id === this.active) ?? null;
+  }
+
+  async reload() {
+    this.loading = true;
+    this.error = "";
+    try {
+      this.events = await loadCalendar();
+      if (!this.events.some((e) => e.id === this.active)) {
+        this.active = this.events[0] ? this.events[0].id : "";
+      }
+    } catch (err) {
+      this.events = [];
+      this.error = "jarvis:calendar · list failed · " + String(err);
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  async createEvent() {
+    try {
+      const created = await mj.calendar.create({
+        title: "New event",
+        day: this.selectedDay,
+        start: "09:00",
+        end: "09:30",
+        place: "",
+        attendees: 1,
+        tone: "blue",
+      });
+      await this.reload();
+      this.active = created.id;
+    } catch (err) {
+      this.error = "jarvis:calendar · create failed · " + String(err);
+    }
+  }
+
+  async removeEvent() {
+    const event = this.activeEvent;
+    if (!event) return;
+    try {
+      await mj.calendar.remove({ eventId: event.id });
+      this.active = "";
+      await this.reload();
+    } catch (err) {
+      this.error = "jarvis:calendar · remove failed · " + String(err);
+    }
   }
 
   viewClass(v: string): string {
@@ -313,7 +378,7 @@ export default class CalendarPane {
   }
 
   monthEvents(dayOfMonth: number): CalendarEvent[] {
-    return this.events.filter((e) => e.day + 1 === dayOfMonth % 5);
+    return this.events.filter((e) => e.day === dayOfMonth);
   }
 
   eventClass(e: CalendarEvent): string {

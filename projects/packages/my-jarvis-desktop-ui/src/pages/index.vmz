@@ -15,8 +15,14 @@
       :conversations="conversations"
       :messages="messages"
       :active-conversation="activeConversation"
-      :detail-open="detailOpen"
+      :title="chatTitle"
+      :subtitle="chatSubtitle"
+      :initials="chatInitials"
+      :sending="sending"
+      :loading="loadingConversations"
+      :error="chatError"
       :on-select="pickConversation"
+      :on-send="sendChat"
       :on-toggle-detail="toggleDetail"
       :on-close-detail="closeDetail"
     />
@@ -121,17 +127,18 @@ body,
 </style>
 
 <script client>
+import { mj } from "@my-jarvis/sdk";
 import {
   applyNav,
   defaultAccounts,
-  defaultConversations,
-  defaultMessages,
   firstAccount,
   loadShellNav,
   loadShellScenario,
   moduleNote,
   saveShellScenario,
 } from "../lib/shell.js";
+import type { ChatMessage, ConversationDef } from "../lib/shell.js";
+import { loadConversations, loadMessages } from "../lib/runtime.js";
 
 const VIEWS = ["messages", "mail", "docs", "space", "agents", "calendar", "meetings", "contacts", "dev", "admin", "settings"];
 
@@ -139,19 +146,38 @@ export default class IndexPage {
   scenario = loadShellScenario();
   modules = applyNav(loadShellScenario(), loadShellNav());
   accounts = defaultAccounts();
-  conversations = defaultConversations();
-  messages = defaultMessages();
+  conversations: ConversationDef[] = [];
+  messages: ChatMessage[] = [];
   activeId = "messages";
-  activeConversation = "c1";
+  activeConversation = "";
   currentAccount = firstAccount();
   view = "messages";
   detailOpen = true;
+  sending = false;
+  loadingConversations = false;
+  chatError = "";
   isAdmin = firstAccount().role === "admin";
   emptyTitle = "Messages";
   emptyIcon = "nav.chat";
   emptyNote = "";
   emptyCapability = "jarvis:llm · complete";
   detachNav: (() => void) | null = null;
+
+  get activeConversationDef(): ConversationDef | null {
+    return this.conversations.find((c) => c.id === this.activeConversation) ?? null;
+  }
+  get chatTitle(): string {
+    return this.activeConversationDef ? this.activeConversationDef.title : "Messages";
+  }
+  get chatSubtitle(): string {
+    const conv = this.activeConversationDef;
+    if (!conv) return "No conversation selected";
+    const kind = conv.kind === "assistant" ? "Assistant · fast" : conv.kind === "group" ? "Group" : "Direct";
+    return conv.unread > 0 ? kind + " · " + conv.unread + " unread" : kind;
+  }
+  get chatInitials(): string {
+    return this.activeConversationDef ? this.activeConversationDef.initials : "C";
+  }
 
   get isMessages() {
     return this.view === "messages";
@@ -198,11 +224,69 @@ export default class IndexPage {
     };
     window.addEventListener("mj:navigation", onNav);
     this.detachNav = () => window.removeEventListener("mj:navigation", onNav);
+    void this.refreshConversations();
   }
 
   onDestroy() {
     if (this.detachNav) this.detachNav();
     this.detachNav = null;
+  }
+
+  async refreshConversations() {
+    this.loadingConversations = true;
+    this.chatError = "";
+    try {
+      this.conversations = await loadConversations();
+      const target = this.activeConversationDef ?? this.conversations[0];
+      if (target) await this.pickConversation(target.id);
+    } catch (err) {
+      this.chatError = "jarvis:im · conversations failed · " + String(err);
+    } finally {
+      this.loadingConversations = false;
+    }
+  }
+
+  async pickConversation(id: string) {
+    this.activeConversation = id;
+    this.chatError = "";
+    try {
+      this.messages = await loadMessages(id);
+      await mj.im.read({ conversationId: id });
+      this.conversations = this.conversations.map((c) => (c.id === id ? { ...c, unread: 0 } : c));
+    } catch (err) {
+      this.messages = [];
+      this.chatError = "jarvis:im · messages failed · " + String(err);
+    }
+  }
+
+  /** Persist the user turn first, then let an assistant conversation answer through the agent channel. */
+  async sendChat(text: string) {
+    const conv = this.activeConversationDef;
+    if (!conv || this.sending || !text.trim()) return;
+    this.sending = true;
+    this.chatError = "";
+    try {
+      await mj.im.send({ conversationId: conv.id, sender: "me", role: "user", text });
+      this.messages = await loadMessages(conv.id);
+      if (conv.kind === "assistant") {
+        const turns = this.messages
+          .filter((m) => m.role !== "system")
+          .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }));
+        const reply = await mj.agent.turn({ messages: turns, profile: "fast" });
+        await mj.im.send({
+          conversationId: conv.id,
+          sender: "chief",
+          role: "assistant",
+          text: reply.message.content,
+        });
+        this.messages = await loadMessages(conv.id);
+      }
+      this.conversations = await loadConversations();
+    } catch (err) {
+      this.chatError = "jarvis:im · send failed · " + String(err);
+    } finally {
+      this.sending = false;
+    }
   }
 
   selectModule(id: string) {

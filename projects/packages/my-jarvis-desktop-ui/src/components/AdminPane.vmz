@@ -319,8 +319,9 @@
 </style>
 
 <script client>
-import { defaultAdminDevices, defaultAdminSections, defaultAccounts, defaultAgents, defaultContacts } from "../lib/shell.js";
+import { defaultAdminDevices, defaultAdminSections, defaultAccounts, defaultAgents } from "../lib/shell.js";
 import type { AdminSection, ContactItem } from "../lib/shell.js";
+import { loadContacts } from "../lib/runtime.js";
 
 interface DeviceRow {
   id: string;
@@ -337,10 +338,21 @@ export default class AdminPane {
   public devices: DeviceRow[] = defaultAdminDevices();
   public accounts = defaultAccounts();
   public agents = defaultAgents();
-  public contacts: ContactItem[] = defaultContacts();
+  public contacts: ContactItem[] = [];
   public section = "org";
   public selected: string[] = [];
   public onOpenDev: (() => void) | null = null;
+
+  onMount() {
+    if (typeof window === "undefined") return;
+    void loadContacts()
+      .then((rows) => {
+        this.contacts = rows;
+      })
+      .catch(() => {
+        this.contacts = [];
+      });
+  }
 
   get activeSection(): AdminSection | null {
     return this.sections.find((s) => s.id === this.section) ?? null;
