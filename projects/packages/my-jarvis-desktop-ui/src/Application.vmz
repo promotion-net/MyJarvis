@@ -9,6 +9,15 @@
       :y="menuY"
       :on-pick="pickMenuItem"
     />
+    <!-- Frameless window: the native resize frame is gone, so the page owns the edges. -->
+    <div class="frame-resize frame-resize--n" data-edge="top" @mousedown="startResize"></div>
+    <div class="frame-resize frame-resize--s" data-edge="bottom" @mousedown="startResize"></div>
+    <div class="frame-resize frame-resize--w" data-edge="left" @mousedown="startResize"></div>
+    <div class="frame-resize frame-resize--e" data-edge="right" @mousedown="startResize"></div>
+    <div class="frame-resize frame-resize--nw" data-edge="top-left" @mousedown="startResize"></div>
+    <div class="frame-resize frame-resize--ne" data-edge="top-right" @mousedown="startResize"></div>
+    <div class="frame-resize frame-resize--sw" data-edge="bottom-left" @mousedown="startResize"></div>
+    <div class="frame-resize frame-resize--se" data-edge="bottom-right" @mousedown="startResize"></div>
   </div>
 </template>
 
@@ -34,11 +43,73 @@
   --rail-bg: rgba(255, 255, 255, 0.72);
   --shell-bg: #eef1f5;
 
+  position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
   background: var(--shell-bg);
+}
+/* Invisible resize handles: the page replaces the native sizing frame. */
+.frame-resize {
+  position: absolute;
+  z-index: 50;
+}
+.frame-resize--n {
+  top: 0;
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+.frame-resize--s {
+  bottom: 0;
+  left: 10px;
+  right: 10px;
+  height: 5px;
+  cursor: ns-resize;
+}
+.frame-resize--w {
+  left: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.frame-resize--e {
+  right: 0;
+  top: 10px;
+  bottom: 10px;
+  width: 5px;
+  cursor: ew-resize;
+}
+.frame-resize--nw {
+  left: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
+}
+.frame-resize--ne {
+  right: 0;
+  top: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+.frame-resize--sw {
+  left: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nesw-resize;
+}
+.frame-resize--se {
+  right: 0;
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  cursor: nwse-resize;
 }
 .app-frame[data-theme="dark"] {
   --panel: #232733;
@@ -61,7 +132,8 @@
 </style>
 
 <script client>
-import { installShellTransport } from "./lib/bridge.js";
+import { installShellTransport, windowStartResize, windowTrackTo, windowEndTrack } from "./lib/bridge.js";
+import type { ResizeEdge } from "./lib/bridge.js";
 import { loadShellTheme } from "./lib/shell.js";
 
 interface MenuItem {
@@ -84,6 +156,8 @@ const MENUS: Record<string, MenuItem[]> = {
   message: [
     { id: "copy", label: "Copy text" },
     { id: "quote", label: "Quote in reply" },
+    { id: "react", label: "React 👍" },
+    { id: "recall", label: "Recall message", danger: true },
     { id: "copy-uri", label: "Copy jarvis:// reference" },
   ],
   agent: [
@@ -113,6 +187,14 @@ export default class Application {
   public theme = "light";
   public detachMenu: (() => void) | null = null;
   public detachTheme: (() => void) | null = null;
+  public detachTrack: (() => void) | null = null;
+  public resizing = false;
+  public resizeFrame = 0;
+  public resizeX = 0;
+  public resizeY = 0;
+  public menuKind = "default";
+  public menuId = "";
+  public menuText = "";
 
   onMount() {
     installShellTransport();
@@ -137,13 +219,42 @@ export default class Application {
       window.removeEventListener("mousedown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
+    // Frameless sizing: follow the pointer across the whole page, not just the
+    // thin edge handle that started the gesture.
+    const onTrackMove = (event: MouseEvent) => {
+      if (!this.resizing) return;
+      // A hover (no button down) must never drag the window: the gesture is over.
+      if ((event.buttons & 1) === 0) {
+        this.finishResize();
+        return;
+      }
+      this.queueResize(event.screenX, event.screenY);
+    };
+    const onTrackUp = () => {
+      if (!this.resizing) return;
+      this.finishResize();
+    };
+    window.addEventListener("mousemove", onTrackMove);
+    window.addEventListener("mouseup", onTrackUp);
+    window.addEventListener("blur", onTrackUp);
+    this.detachTrack = () => {
+      window.removeEventListener("mousemove", onTrackMove);
+      window.removeEventListener("mouseup", onTrackUp);
+      window.removeEventListener("blur", onTrackUp);
+    };
   }
 
   onDestroy() {
     if (this.detachMenu) this.detachMenu();
     if (this.detachTheme) this.detachTheme();
+    if (this.detachTrack) this.detachTrack();
+    if (this.resizeFrame !== 0) {
+      window.cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = 0;
+    }
     this.detachMenu = null;
     this.detachTheme = null;
+    this.detachTrack = null;
   }
 
   openMenu(event: Event) {
@@ -152,6 +263,13 @@ export default class Application {
     this.menuItems = menuFor(mouse.target);
     this.menuX = mouse.clientX;
     this.menuY = mouse.clientY;
+    // Remember the row the menu opened on so picks can address the right entity.
+    const node = mouse.target as Element | null;
+    const owner = node && typeof node.closest === "function" ? node.closest("[data-ctx]") : null;
+    this.menuKind = owner && owner.getAttribute ? owner.getAttribute("data-ctx") || "default" : "default";
+    this.menuId = owner && owner.getAttribute ? owner.getAttribute("data-id") || "" : "";
+    const bubble = owner && owner.querySelector ? owner.querySelector(".bubble, .list__title, .chat__system") : null;
+    this.menuText = bubble && bubble.textContent ? bubble.textContent : "";
     this.menuOpen = true;
   }
 
@@ -167,8 +285,60 @@ export default class Application {
     if ((event as KeyboardEvent).key === "Escape") this.menuOpen = false;
   }
 
-  pickMenuItem(_id: string) {
+  pickMenuItem(id: string) {
     this.menuOpen = false;
+    if (id === "dismiss") return;
+    if (id === "reload") {
+      window.location.reload();
+      return;
+    }
+    if (id === "copy" || id === "copy-uri") {
+      const text = id === "copy" ? this.menuText : "jarvis://" + this.menuKind + "/" + this.menuId;
+      if (navigator.clipboard && text) void navigator.clipboard.writeText(text).catch(() => undefined);
+      return;
+    }
+    if (!this.menuId) return;
+    // Contract-backed actions run in the page that owns the data (`mj:ctx` in index.vmz).
+    window.dispatchEvent(
+      new CustomEvent("mj:ctx", {
+        detail: { kind: this.menuKind, action: id, id: this.menuId, text: this.menuText },
+      }),
+    );
+  }
+
+  /** Edge handles hand the native gesture the same edge the cursor is on. */
+  startResize(event: MouseEvent) {
+    const target = event.target as Element | null;
+    const edge = target && typeof target.getAttribute === "function" ? target.getAttribute("data-edge") : null;
+    if (!edge) return;
+    const scale = typeof window === "undefined" ? 1 : (window.devicePixelRatio || 1);
+    this.resizing = true;
+    this.resizeX = event.screenX;
+    this.resizeY = event.screenY;
+    windowStartResize(edge as ResizeEdge, event.screenX, event.screenY, scale).catch(() => {
+      this.resizing = false;
+    });
+  }
+
+  /** One host message per animation frame, carrying the newest pointer position. */
+  queueResize(x: number, y: number) {
+    this.resizeX = x;
+    this.resizeY = y;
+    if (this.resizeFrame !== 0) return;
+    this.resizeFrame = window.requestAnimationFrame(() => {
+      this.resizeFrame = 0;
+      windowTrackTo(this.resizeX, this.resizeY).catch(() => undefined);
+    });
+  }
+
+  finishResize() {
+    this.resizing = false;
+    if (this.resizeFrame !== 0) {
+      window.cancelAnimationFrame(this.resizeFrame);
+      this.resizeFrame = 0;
+      windowTrackTo(this.resizeX, this.resizeY).catch(() => undefined);
+    }
+    windowEndTrack().catch(() => undefined);
   }
 }
 </script>
