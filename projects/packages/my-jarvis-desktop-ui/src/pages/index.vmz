@@ -175,30 +175,42 @@ export default class IndexPage {
   searchQuery = "";
   searchHits: string[] | null = null;
 
-  /** Search narrows the rail to conversations matched by `mj.im.search` or by title. */
-  get visibleConversations(): ConversationDef[] {
-    if (!this.searchQuery) return this.conversations;
-    const needle = this.searchQuery.toLowerCase();
-    const hits = this.searchHits ?? [];
-    return this.conversations.filter(
-      (c) => hits.includes(c.id) || c.title.toLowerCase().includes(needle) || c.preview.toLowerCase().includes(needle),
-    );
+  // Bound values are plain state, not getters: the VMZ compiler only expands
+  // simple single-expression getters into read deps, so a multi-statement or
+  // nested-getter binding registers with no deps and never refreshes. Recompute
+  // these after every write to `conversations`/`searchQuery`/`searchHits`/
+  // `activeConversation` instead.
+  visibleConversations: ConversationDef[] = [];
+  chatTitle = "Messages";
+  chatSubtitle = "No conversation selected";
+  chatInitials = "C";
+
+  /** Rebuilds every conversation-derived bound value from current state. */
+  recomputeChat() {
+    if (!this.searchQuery) {
+      this.visibleConversations = this.conversations;
+    } else {
+      const needle = this.searchQuery.toLowerCase();
+      const hits = this.searchHits ?? [];
+      this.visibleConversations = this.conversations.filter(
+        (c) => hits.includes(c.id) || c.title.toLowerCase().includes(needle) || c.preview.toLowerCase().includes(needle),
+      );
+    }
+    const conv = this.activeConversationDef;
+    if (!conv) {
+      this.chatTitle = "Messages";
+      this.chatSubtitle = "No conversation selected";
+      this.chatInitials = "C";
+      return;
+    }
+    const kind = conv.kind === "assistant" ? "Assistant · fast" : conv.kind === "group" ? "Group" : "Direct";
+    this.chatTitle = conv.title;
+    this.chatSubtitle = conv.unread > 0 ? kind + " · " + conv.unread + " unread" : kind;
+    this.chatInitials = conv.initials;
   }
 
   get activeConversationDef(): ConversationDef | null {
     return this.conversations.find((c) => c.id === this.activeConversation) ?? null;
-  }
-  get chatTitle(): string {
-    return this.activeConversationDef ? this.activeConversationDef.title : "Messages";
-  }
-  get chatSubtitle(): string {
-    const conv = this.activeConversationDef;
-    if (!conv) return "No conversation selected";
-    const kind = conv.kind === "assistant" ? "Assistant · fast" : conv.kind === "group" ? "Group" : "Direct";
-    return conv.unread > 0 ? kind + " · " + conv.unread + " unread" : kind;
-  }
-  get chatInitials(): string {
-    return this.activeConversationDef ? this.activeConversationDef.initials : "C";
   }
 
   get isMessages() {
@@ -281,6 +293,7 @@ export default class IndexPage {
       if (action.kind === "conversation" && action.action === "read") {
         await mj.im.read({ conversationId: action.id });
         this.conversations = this.conversations.map((c) => (c.id === action.id ? { ...c, unread: 0 } : c));
+        this.recomputeChat();
       } else if (action.kind === "message" && action.action === "recall") {
         await mj.im.recall({ messageId: action.id, actor: "me" });
         if (this.activeConversation) this.messages = await loadMessages(this.activeConversation);
@@ -299,6 +312,7 @@ export default class IndexPage {
   async onSearch(query: string) {
     this.searchQuery = query;
     this.searchHits = null;
+    this.recomputeChat();
     if (!query.trim()) return;
     try {
       const rows = await mj.im.search({ query });
@@ -306,6 +320,7 @@ export default class IndexPage {
     } catch (err) {
       this.chatError = "jarvis:im · search failed · " + String(err);
     }
+    this.recomputeChat();
   }
 
   /** Create-or-reuse a conversation by title (`mj.im.ensure`), then open it. */
@@ -317,6 +332,7 @@ export default class IndexPage {
       this.searchQuery = "";
       this.searchHits = null;
       this.conversations = await loadConversations();
+      this.recomputeChat();
       if (conv && conv.id) await this.pickConversation(conv.id);
     } catch (err) {
       this.chatError = "jarvis:im · ensure failed · " + String(err);
@@ -328,6 +344,7 @@ export default class IndexPage {
     this.chatError = "";
     try {
       this.conversations = await loadConversations();
+      this.recomputeChat();
       const target = this.activeConversationDef ?? this.conversations[0];
       if (target) await this.pickConversation(target.id);
     } catch (err) {
@@ -348,6 +365,7 @@ export default class IndexPage {
       this.messages = [];
       this.chatError = "jarvis:im · messages failed · " + String(err);
     }
+    this.recomputeChat();
   }
 
   /** Persist the user turn first, then let an assistant conversation answer through the agent channel. */
@@ -373,6 +391,7 @@ export default class IndexPage {
         this.messages = await loadMessages(conv.id);
       }
       this.conversations = await loadConversations();
+      this.recomputeChat();
     } catch (err) {
       this.chatError = "jarvis:im · send failed · " + String(err);
     } finally {
