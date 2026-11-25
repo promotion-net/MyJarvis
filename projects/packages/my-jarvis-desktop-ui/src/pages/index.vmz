@@ -12,7 +12,7 @@
     />
     <AssistantPane
       v-if="isMessages"
-      :conversations="conversations"
+      :conversations="visibleConversations"
       :messages="messages"
       :active-conversation="activeConversation"
       :title="chatTitle"
@@ -22,6 +22,8 @@
       :loading="loadingConversations"
       :error="chatError"
       :on-select="pickConversation"
+      :on-search="onSearch"
+      :on-create="createConversation"
       :on-send="sendChat"
       :on-toggle-detail="toggleDetail"
       :on-close-detail="closeDetail"
@@ -142,6 +144,13 @@ import { loadConversations, loadMessages } from "../lib/runtime.js";
 
 const VIEWS = ["messages", "mail", "docs", "space", "agents", "calendar", "meetings", "contacts", "dev", "admin", "settings"];
 
+interface ContextAction {
+  kind: string;
+  action: string;
+  id: string;
+  text?: string;
+}
+
 export default class IndexPage {
   scenario = loadShellScenario();
   modules = applyNav(loadShellScenario(), loadShellNav());
@@ -162,6 +171,19 @@ export default class IndexPage {
   emptyNote = "";
   emptyCapability = "jarvis:llm · complete";
   detachNav: (() => void) | null = null;
+  detachCtx: (() => void) | null = null;
+  searchQuery = "";
+  searchHits: string[] | null = null;
+
+  /** Search narrows the rail to conversations matched by `mj.im.search` or by title. */
+  get visibleConversations(): ConversationDef[] {
+    if (!this.searchQuery) return this.conversations;
+    const needle = this.searchQuery.toLowerCase();
+    const hits = this.searchHits ?? [];
+    return this.conversations.filter(
+      (c) => hits.includes(c.id) || c.title.toLowerCase().includes(needle) || c.preview.toLowerCase().includes(needle),
+    );
+  }
 
   get activeConversationDef(): ConversationDef | null {
     return this.conversations.find((c) => c.id === this.activeConversation) ?? null;
@@ -224,12 +246,81 @@ export default class IndexPage {
     };
     window.addEventListener("mj:navigation", onNav);
     this.detachNav = () => window.removeEventListener("mj:navigation", onNav);
+    const onCtx = (event: Event) => {
+      void this.runContext((event as CustomEvent<ContextAction>).detail);
+    };
+    window.addEventListener("mj:ctx", onCtx);
+    this.detachCtx = () => window.removeEventListener("mj:ctx", onCtx);
     void this.refreshConversations();
+    void this.hydrateMe();
   }
 
   onDestroy() {
     if (this.detachNav) this.detachNav();
+    if (this.detachCtx) this.detachCtx();
     this.detachNav = null;
+    this.detachCtx = null;
+  }
+
+  /** Replace the placeholder identity with the runtime's local user (`mj.im.me`). */
+  async hydrateMe() {
+    try {
+      const me = await mj.im.me();
+      if (!me || !me.name) return;
+      this.currentAccount = { ...this.currentAccount, name: me.name, initials: me.initials || this.currentAccount.initials };
+      this.accounts = this.accounts.map((a: { id: string }) => (a.id === this.accounts[0].id ? this.currentAccount : a));
+    } catch {
+      // Offline shell keeps the placeholder identity.
+    }
+  }
+
+  /** Context-menu actions backed by the contract; others stay inert until they land. */
+  async runContext(action: ContextAction) {
+    if (!action) return;
+    try {
+      if (action.kind === "conversation" && action.action === "read") {
+        await mj.im.read({ conversationId: action.id });
+        this.conversations = this.conversations.map((c) => (c.id === action.id ? { ...c, unread: 0 } : c));
+      } else if (action.kind === "message" && action.action === "recall") {
+        await mj.im.recall({ messageId: action.id, actor: "me" });
+        if (this.activeConversation) this.messages = await loadMessages(this.activeConversation);
+      } else if (action.kind === "message" && action.action === "react") {
+        await mj.im.react({ messageId: action.id, emoji: "👍" });
+        if (this.activeConversation) this.messages = await loadMessages(this.activeConversation);
+      } else if (action.kind === "message" && action.action === "quote") {
+        window.dispatchEvent(new CustomEvent("mj:chat-quote", { detail: action.text ?? "" }));
+      }
+    } catch (err) {
+      this.chatError = "jarvis:im · " + action.action + " failed · " + String(err);
+    }
+  }
+
+  /** `mj.im.search` feeds the conversation filter; empty query restores the full list. */
+  async onSearch(query: string) {
+    this.searchQuery = query;
+    this.searchHits = null;
+    if (!query.trim()) return;
+    try {
+      const rows = await mj.im.search({ query });
+      this.searchHits = Array.from(new Set(rows.map((m: { conversationId: string }) => m.conversationId)));
+    } catch (err) {
+      this.chatError = "jarvis:im · search failed · " + String(err);
+    }
+  }
+
+  /** Create-or-reuse a conversation by title (`mj.im.ensure`), then open it. */
+  async createConversation() {
+    const asked = typeof window.prompt === "function" ? window.prompt("New conversation title") : null;
+    const title = (asked ?? "").trim() || "New conversation";
+    try {
+      const conv = await mj.im.ensure({ title, kind: "direct" });
+      this.searchQuery = "";
+      this.searchHits = null;
+      this.conversations = await loadConversations();
+      if (conv && conv.id) await this.pickConversation(conv.id);
+    } catch (err) {
+      this.chatError = "jarvis:im · ensure failed · " + String(err);
+    }
   }
 
   async refreshConversations() {
@@ -312,10 +403,6 @@ export default class IndexPage {
     saveShellScenario(id);
     this.scenario = id;
     this.modules = applyNav(id, loadShellNav());
-  }
-
-  pickConversation(id: string) {
-    this.activeConversation = id;
   }
 
   showMessages() {

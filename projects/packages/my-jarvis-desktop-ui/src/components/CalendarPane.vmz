@@ -7,6 +7,19 @@
         <span :class="'dot dot--' + c.tone"></span>
         <span>{{ c.label }}</span>
       </label>
+      <div class="cal__tasks">
+        <b>Tasks</b>
+        <div class="cal__task_new">
+          <input :value="taskDraft" type="text" placeholder="New task…" @input="onTaskDraft" />
+          <button type="button" :disabled="!taskDraft.trim()" @click="addTask">＋</button>
+        </div>
+        <label v-for="t in tasks" :key="t.id" class="cal__task_row">
+          <input type="checkbox" :checked="t.done" @change="toggleTask(t.id)" />
+          <span :class="t.done ? 'cal__task_done' : ''">{{ t.title }}</span>
+          <i v-if="t.due">{{ t.due }}</i>
+        </label>
+        <p v-if="tasks.length === 0" class="cal__task_empty">Nothing due.</p>
+      </div>
       <p class="cal__side_note">{{ error ? error : "Events persist in this app's local `.yydx` database." }}</p>
     </aside>
     <section class="cal__week">
@@ -112,6 +125,83 @@
   margin: auto 2px 4px;
   font-size: 11px;
   line-height: 1.45;
+  color: var(--text-3);
+}
+.cal__tasks {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 14px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.cal__tasks b {
+  font-size: 12px;
+  color: var(--text-2);
+  padding: 0 2px 4px;
+}
+.cal__task_new {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 4px;
+}
+.cal__task_new input {
+  flex: 1;
+  min-width: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--text-1);
+  font: 400 12px/1 var(--font);
+  outline: none;
+}
+.cal__task_new input:focus {
+  border-color: var(--accent);
+}
+.cal__task_new button {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+.cal__task_new button:hover {
+  background: var(--hover);
+  color: var(--text-1);
+}
+.cal__task_new button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.cal__task_row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  color: var(--text-1);
+  padding: 2px;
+  cursor: pointer;
+}
+.cal__task_row i {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--text-3);
+}
+.cal__task_done {
+  text-decoration: line-through;
+  color: var(--text-3);
+}
+.cal__task_empty {
+  margin: 2px;
+  font-size: 11.5px;
   color: var(--text-3);
 }
 .cal__week {
@@ -295,6 +385,7 @@
 
 <script client>
 import { mj } from "@my-jarvis/sdk";
+import type { Task } from "@my-jarvis/types";
 import type { CalendarEvent } from "../lib/shell.js";
 import { loadCalendar } from "../lib/runtime.js";
 
@@ -313,10 +404,49 @@ export default class CalendarPane {
     { id: "birthdays", label: "Birthdays", tone: "violet", on: false },
   ];
   public onOpenMeeting: (() => void) | null = null;
+  public tasks: Task[] = [];
+  public taskDraft = "";
 
   onMount() {
     if (typeof window === "undefined") return;
     void this.reload();
+    void this.reloadTasks();
+  }
+
+  onTaskDraft(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.taskDraft = target ? target.value : "";
+  }
+
+  async reloadTasks() {
+    try {
+      this.tasks = await mj.task.list();
+    } catch {
+      // Tasks are secondary; the calendar error line already shows the failure.
+    }
+  }
+
+  async addTask() {
+    const title = this.taskDraft.trim();
+    if (!title) return;
+    try {
+      await mj.task.create({ title });
+      this.taskDraft = "";
+      await this.reloadTasks();
+    } catch (err) {
+      this.error = "jarvis:task · create failed · " + String(err);
+    }
+  }
+
+  async toggleTask(taskId: string) {
+    const task = this.tasks.find((t) => t.id === taskId);
+    if (!task) return;
+    try {
+      await mj.task.complete({ taskId, done: !task.done });
+      await this.reloadTasks();
+    } catch (err) {
+      this.error = "jarvis:task · complete failed · " + String(err);
+    }
   }
 
   get activeEvent(): CalendarEvent | null {

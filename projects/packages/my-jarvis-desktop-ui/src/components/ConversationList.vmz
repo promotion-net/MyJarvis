@@ -3,9 +3,9 @@
     <div class="list__head">
       <label class="list__search">
         <Icon name="action.search" size="sm" />
-        <input class="list__input" type="text" placeholder="Search" readonly />
+        <input class="list__input" type="text" placeholder="Search" :value="query" @input="onQuery" />
       </label>
-      <button class="list__add" type="button" title="New conversation">
+      <button class="list__add" type="button" title="New conversation" @click="create">
         <Icon name="action.plus" size="md" />
       </button>
     </div>
@@ -17,6 +17,7 @@
         v-for="c in conversations"
         :key="c.id"
         data-ctx="conversation"
+        :data-id="c.id"
         :class="rowClass(c.id)"
         @click="choose(c.id)"
       >
@@ -185,7 +186,26 @@ export default class ConversationList {
   public activeId = "";
   public loading = false;
   public error = "";
+  public query = "";
   public onSelect: ((id: string) => void) | null = null;
+  public onSearch: ((query: string) => void) | null = null;
+  public onCreate: (() => void) | null = null;
+  private searchTimer = 0;
+
+  onQuery(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.query = target ? target.value : "";
+    // Debounced so each keystroke does not hit `mj.im.search` through the bridge.
+    if (this.searchTimer !== 0) window.clearTimeout(this.searchTimer);
+    this.searchTimer = window.setTimeout(() => {
+      this.searchTimer = 0;
+      this.onSearch?.(this.query);
+    }, 250);
+  }
+
+  create() {
+    this.onCreate?.();
+  }
 
   rowClass(id: string): string {
     return id === this.activeId ? "list__row list__row--on" : "list__row";

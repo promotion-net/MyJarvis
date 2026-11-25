@@ -6,6 +6,8 @@
       :loading="loading"
       :error="error"
       :on-select="onSelect"
+      :on-search="onSearch"
+      :on-create="onCreate"
     />
     <ChatView
       :messages="messages"
@@ -45,6 +47,8 @@ export default class AssistantPane {
   public error = "";
   public detailOpen = true;
   public onSelect: ((id: string) => void) | null = null;
+  public onSearch: ((query: string) => void) | null = null;
+  public onCreate: (() => void) | null = null;
   public onSend: ((text: string) => void) | null = null;
   public onToggleDetail: (() => void) | null = null;
   public onCloseDetail: (() => void) | null = null;

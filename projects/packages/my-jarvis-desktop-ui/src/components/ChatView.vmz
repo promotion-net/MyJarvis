@@ -15,6 +15,7 @@
         v-for="m in messages"
         :key="m.id"
         data-ctx="message"
+        :data-id="m.id"
         :class="messageClass(m.role)"
       >
         <template v-if="m.role === 'system'">
@@ -215,6 +216,23 @@ export default class ChatView {
   public draft = "";
   public onSend: ((text: string) => void) | null = null;
   public onToggleDetail: (() => void) | null = null;
+  public detachQuote: (() => void) | null = null;
+
+  onMount() {
+    if (typeof window === "undefined") return;
+    // "Quote in reply" from the message context menu prefills the composer.
+    const onQuote = (event: Event) => {
+      const text = (event as CustomEvent<string>).detail ?? "";
+      this.draft = text ? "> " + text.split("\n").join("\n> ") + "\n" + this.draft : this.draft;
+    };
+    window.addEventListener("mj:chat-quote", onQuote);
+    this.detachQuote = () => window.removeEventListener("mj:chat-quote", onQuote);
+  }
+
+  onDestroy() {
+    if (this.detachQuote) this.detachQuote();
+    this.detachQuote = null;
+  }
 
   messageClass(role: string): string {
     return "chat__row chat__row--" + role;

@@ -1,7 +1,16 @@
 <template>
   <div class="pane">
     <aside class="contacts__index">
-      <div class="contacts__index_head"><b>Contacts</b></div>
+      <div class="contacts__index_head">
+        <b>Contacts</b>
+        <button type="button" class="contacts__add" @click="adding = !adding">＋</button>
+      </div>
+      <div v-if="adding" class="contacts__form">
+        <input :value="formName" type="text" placeholder="Name" @input="onFormName" />
+        <input :value="formTitle" type="text" placeholder="Title" @input="onFormTitle" />
+        <input :value="formDept" type="text" placeholder="Department" @input="onFormDept" />
+        <button type="button" :disabled="!formName.trim() || saving" @click="addContact">Add</button>
+      </div>
       <div class="contacts__index_depts">
         <button type="button" :class="deptClass('')" @click="pickDept('')">All people</button>
         <button v-for="d in depts" :key="d" type="button" :class="deptClass(d)" @click="pickDept(d)">{{ d }}</button>
@@ -73,9 +82,66 @@
   background: var(--panel);
   border-right: 1px solid var(--line);
 }
+.contacts__index_head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
 .contacts__index_head b {
   font-size: 15px;
   padding: 0 8px;
+}
+.contacts__add {
+  width: 24px;
+  height: 24px;
+  margin-right: 8px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--field);
+  color: var(--text-2);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.contacts__add:hover {
+  background: var(--hover);
+  color: var(--text-1);
+}
+.contacts__form {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 6px 8px 4px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+}
+.contacts__form input {
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel);
+  color: var(--text-1);
+  font: 400 12.5px/1 var(--font);
+  outline: none;
+}
+.contacts__form input:focus {
+  border-color: var(--accent);
+}
+.contacts__form button {
+  height: 28px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--accent);
+  color: #fff;
+  font: 500 12.5px/1 var(--font);
+  cursor: pointer;
+}
+.contacts__form button:disabled {
+  opacity: 0.55;
+  cursor: default;
 }
 .contacts__index_depts {
   display: flex;
@@ -252,6 +318,46 @@ export default class ContactsPane {
   public unassigned = 0;
   public loading = false;
   public error = "";
+  public adding = false;
+  public saving = false;
+  public formName = "";
+  public formTitle = "";
+  public formDept = "";
+
+  onFormName(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.formName = target ? target.value : "";
+  }
+
+  onFormTitle(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.formTitle = target ? target.value : "";
+  }
+
+  onFormDept(event: Event) {
+    const target = event.target as HTMLInputElement | null;
+    this.formDept = target ? target.value : "";
+  }
+
+  /** Create-or-reuse by name through `mj.contact.create`, then refresh the directory. */
+  async addContact() {
+    const name = this.formName.trim();
+    if (!name || this.saving) return;
+    this.saving = true;
+    this.error = "";
+    try {
+      await mj.contact.create({ name, title: this.formTitle.trim(), dept: this.formDept.trim() });
+      this.formName = "";
+      this.formTitle = "";
+      this.formDept = "";
+      this.adding = false;
+      await this.reload();
+    } catch (err) {
+      this.error = "jarvis:contact · create failed · " + String(err);
+    } finally {
+      this.saving = false;
+    }
+  }
 
   onMount() {
     if (typeof window === "undefined") return;
