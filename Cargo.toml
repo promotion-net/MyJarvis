@@ -30,5 +30,5 @@ tempfile = "3"
 thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 
-# WAE platform（桌面壳的 WebView 宿主与自动化 harness）；pin 远端 dev rev（工作区硬规则 11）
+# WAE platform (WebView host and automation harness for the desktop shell); pinned to the remote dev rev (workspace hard rule 11)
 wae = { git = "https://github.com/doki-land/wae-framework", rev = "0401425f10ea2cf90b4790add464e604095a9a22", default-features = false, features = ["webview", "harness"] }

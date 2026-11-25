@@ -1,10 +1,11 @@
 /**
- * wae 安装包配置：`wae installer` 读取本段生成可安装、可覆盖升级的 MSI。
+ * wae installer config: `wae installer` reads this block to produce an
+ * installable, upgrade-overwriting MSI.
  *
- * 约束：
- * - `product.upgradeCode` 一经发布不可变更（MSI Upgrade 表的身份）。
- * - `payload[].source` 相对本文件；目录会递归安装到 `directory` 指定的子目录。
- * - 默认 `scope: 'per-user'`：安装到 `%LOCALAPPDATA%\MYJARVIS`，无需提权。
+ * Constraints:
+ * - `product.upgradeCode` is immutable once published (MSI Upgrade table identity).
+ * - `payload[].source` is relative to this file; directories install recursively into `directory`.
+ * - Default `scope: 'per-user'`: installs to `%LOCALAPPDATA%\MYJARVIS`, no elevation.
  */
 export default {
     installer: {
