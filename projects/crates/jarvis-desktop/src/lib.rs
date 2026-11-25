@@ -63,6 +63,10 @@ impl Gateway {
         let base = std::env::var("MJ_RUNTIME_URL").unwrap_or_else(|_| "http://127.0.0.1:8080".to_owned());
         let client = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(60))
+            // The gateway only ever talks to the loopback runtime; a system or
+            // env proxy must never intercept it (a dead proxy would hang every
+            // mj.* call until timeout).
+            .no_proxy()
             .build()
             .expect("desktop shell: build HTTP client");
         Self { client, base: base.trim_end_matches('/').to_owned() }
@@ -264,10 +268,16 @@ fn drain_drag_regions(host: &mut PlatformHarness, queue: &DragQueue) {
 }
 
 fn run_inner() -> Result<(), Box<dyn std::error::Error>> {
-    let content_dir = resolve_content_dir()?;
     let regions: DragQueue = Arc::new(Mutex::new(None));
     let handler = ShellIpc { gateway: Gateway::from_env(), regions: Arc::clone(&regions) };
-    let mut options = OpenOptions::from_content_dir(content_dir.display().to_string(), WINDOW_TITLE);
+    // Dev override: `MJ_UI_URL` loads the live `vmz dev` server so the shell runs
+    // the latest source through the real WAE bridge (window controls, health and
+    // mj.* dispatch all work); otherwise serve the built content dir.
+    let dev_url = std::env::var("MJ_UI_URL").ok().filter(|value| !value.trim().is_empty());
+    let mut options = match dev_url {
+        Some(url) => OpenOptions::from_url(url, WINDOW_TITLE),
+        None => OpenOptions::from_content_dir(resolve_content_dir()?.display().to_string(), WINDOW_TITLE),
+    };
     options.width = WINDOW_WIDTH;
     options.height = WINDOW_HEIGHT;
     // The page draws its own title bar; the native caption would only duplicate it.
