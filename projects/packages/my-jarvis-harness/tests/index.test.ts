@@ -10,15 +10,11 @@ test("mock mj records the deterministic call sequence", async () => {
         "mj.sms.send": {provider: "mock", messageId: "mock-000001"},
     });
 
-    await mj.db.migrate({sql: "CREATE TABLE ping(msg TEXT)"});
-    const rows = await mj.db.query({sql: "SELECT msg FROM ping"});
+    await mj.db.migrate({vos: "table ping { msg: utf8 }"});
+    const rows = await mj.db.query({vos: "FROM ping SELECT msg"});
     await mj.sms.send({to: "+100", text: rows[0].msg});
 
-    assertCallSequence(calls, [
-        "mj.db.migrate",
-        "mj.db.query",
-        "mj.sms.send",
-    ]);
+    assertCallSequence(calls, ["mj.db.migrate", "mj.db.query", "mj.sms.send"]);
 });
 
 test("unconfigured capability call surfaces as an error", async () => {

@@ -22,7 +22,8 @@
     ],
     "scripts": {
         "build": "tsc -p tsconfig.json",
-        "typecheck": "tsc --noEmit"
+        "typecheck": "tsc --noEmit",
+        "test": "node --test \"tests/*.test.ts\""
     },
     "dependencies": {
         "@vmz/commander": "^0.2.0"
@@ -35,6 +36,7 @@
         "@my-jarvis/jarvis-win32-x64": "workspace:*"
     },
     "devDependencies": {
+        "@my-jarvis/types": "workspace:*",
         "@types/node": "^22.13.10",
         "typescript": "^5.8.3"
     }

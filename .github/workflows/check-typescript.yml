@@ -26,7 +26,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm -r build
-      - run: pnpm -r test
+      - run: pnpm -r --filter=!my-jarvis test
 
   napi:
     name: napi ${{ matrix.id }}
@@ -69,6 +69,8 @@ jobs:
       - run: pnpm run build:napi
       - name: smoke mj capabilities
         run: node projects/packages/my-jarvis/bin/mj.mjs capabilities
+      - name: native contract tests (mcp, sandbox, provider, catalog)
+        run: pnpm --filter my-jarvis test
       - uses: actions/upload-artifact@v4
         with:
           name: napi-${{ matrix.id }}

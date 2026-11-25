@@ -13,9 +13,11 @@ The narrowed `mj.*` capability SDK, a standalone-testable sandbox executor and t
 
 ```sh
 cargo build --workspace
-cargo test --workspace
 pnpm install
 pnpm run build:napi   # stage the native addon into the platform shard
+pnpm -r test          # TypeScript acceptance: contract, MCP, sandbox, provider
 ```
+
+Behavioural acceptance lives in TypeScript (`node --test` over the built packages and the staged napi shard); the Rust workspace is the snake_case truth source and its CI gate is the build. camelCase renames happen only at the Node-API boundary, so a future PyO3 binding keeps natural snake_case names.
 
 The contract namespace is `/v0`: no compatibility is promised for older APIs, ABIs or shapes before `1.0.0`. UI frameworks are neutral — shells and generated apps pick their own frontend; the cross-ecosystem ABI is Custom Element + HTTP + `mj.*` only.
