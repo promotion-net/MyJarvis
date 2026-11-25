@@ -1,4 +1,0 @@
-{
-  "apiBase": "https://api.wxtoken.work",
-  "note": "站点在 CDN 上与 API 不同源，这里填后端 origin。若 CDN 把 /v0/* 转发到同一域名，留空即可。"
-}
