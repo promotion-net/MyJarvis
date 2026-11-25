@@ -161,6 +161,36 @@ export function windowDragRegions(rects: DragRegion[]): Promise<unknown> {
     return send("window.dragRegions", { rects });
 }
 
+export type ResizeEdge =
+    | "top"
+    | "bottom"
+    | "left"
+    | "right"
+    | "top-left"
+    | "top-right"
+    | "bottom-left"
+    | "bottom-right";
+
+/** Frameless window: anchor a title-bar drag at the pointer's screen position. */
+export function windowStartDrag(x: number, y: number, scale: number): Promise<unknown> {
+    return send("window.startDrag", { x, y, scale });
+}
+
+/** Frameless window: anchor a size gesture on the grabbed edge. */
+export function windowStartResize(edge: ResizeEdge, x: number, y: number, scale: number): Promise<unknown> {
+    return send("window.startResize", { edge, x, y, scale });
+}
+
+/** Frameless window: follow the pointer while a gesture is active. */
+export function windowTrackTo(x: number, y: number): Promise<unknown> {
+    return send("window.trackTo", { x, y });
+}
+
+/** Frameless window: end the active move/size gesture. */
+export function windowEndTrack(): Promise<unknown> {
+    return send("window.endTrack");
+}
+
 export function installShellTransport(): void {
     installMjTransport((method, params) => invokeDispatch(method, params));
 }

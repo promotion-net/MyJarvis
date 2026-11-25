@@ -8,13 +8,16 @@ rust-version.workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+async-trait = { workspace = true }
 jarvis-core = { workspace = true }
 jarvis-mcp = { workspace = true }
+jarvis-provider = { workspace = true, features = ["mock"] }
 jarvis-sandbox = { workspace = true }
 napi = { workspace = true }
 napi-derive = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+tokio = { workspace = true }
 
 [build-dependencies]
 napi-build = { workspace = true }

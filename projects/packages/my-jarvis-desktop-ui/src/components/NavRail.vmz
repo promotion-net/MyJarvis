@@ -21,7 +21,7 @@
       <Icon name="action.settings" size="lg" />
     </button>
     <button type="button" class="rail__account" :title="account.name" @click="toggleMenu">
-      <span :class="'avatar avatar--' + account.tone">{{ account.initials }}</span>
+      <span :class="'avatar avatar--lg avatar--' + account.tone">{{ account.initials }}</span>
     </button>
     <AccountMenu
       v-if="menuOpen"
@@ -104,6 +104,9 @@
   padding: 0;
   border: 0;
   border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   background: transparent;
   cursor: pointer;
 }

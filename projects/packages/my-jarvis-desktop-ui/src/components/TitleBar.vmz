@@ -1,5 +1,9 @@
 <template>
-  <header class="titlebar">
+  <header
+    class="titlebar"
+    @mousedown="startDrag"
+    @dblclick="startTitlebarDoubleClick"
+  >
     <span class="titlebar__mark">M</span>
     <span class="titlebar__name">MyJarvis</span>
     <button
@@ -15,8 +19,26 @@
       <button class="titlebar__btn" type="button" title="Minimize" @click="minimize">
         <Icon name="action.minus" size="sm" />
       </button>
-      <button class="titlebar__btn" type="button" title="Maximize" @click="toggleMaximize">
-        <Icon :name="maximized ? 'media.fullscreen-exit' : 'media.fullscreen'" size="sm" />
+      <button
+        type="button"
+        :class="maximized ? 'titlebar__btn is-maximized' : 'titlebar__btn'"
+        :title="maximized ? 'Restore' : 'Maximize'"
+        @click="toggleMaximize"
+      >
+        <!-- Both glyphs stay in the DOM; CSS swaps them so no reactive icon
+             re-render can leave the button empty. -->
+        <svg class="titlebar__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 9V4H9" />
+          <path d="M15 4H20V9" />
+          <path d="M20 15V20H15" />
+          <path d="M9 20H4V15" />
+        </svg>
+        <svg class="titlebar__glyph titlebar__glyph--restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3V10H3" />
+          <path d="M16 3V10H21" />
+          <path d="M16 21V14H21" />
+          <path d="M8 21V14H3" />
+        </svg>
       </button>
       <button class="titlebar__btn titlebar__btn--close" type="button" title="Close" @click="closeWindow">
         <Icon name="action.close" size="sm" />
@@ -105,10 +127,24 @@
   background: var(--danger);
   color: #fff;
 }
+.titlebar__glyph {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+.titlebar__glyph--restore {
+  display: none;
+}
+.titlebar__btn.is-maximized .titlebar__glyph {
+  display: none;
+}
+.titlebar__btn.is-maximized .titlebar__glyph--restore {
+  display: block;
+}
 </style>
 
 <script client>
-import { runtimeHealth, windowCommand, windowDragRegions } from "../lib/bridge.js";
+import { runtimeHealth, windowCommand, windowDragRegions, windowStartDrag, windowTrackTo, windowEndTrack } from "../lib/bridge.js";
 
 export default class TitleBar {
   static __vmzHostBox = "contents";
@@ -118,16 +154,49 @@ export default class TitleBar {
   public runtimeDetail = "";
   public pollTimer: any = null;
   public detachResize: (() => void) | null = null;
+  public detachTrack: (() => void) | null = null;
+  public dragging = false;
+  public dragFrame = 0;
+  public dragX = 0;
+  public dragY = 0;
 
   onMount() {
     if (typeof window === "undefined") return;
     this.probeRuntime();
     this.pollTimer = window.setInterval(() => this.probeRuntime(), 15000);
     // Frameless window: the host needs the draggable strip minus the control buttons.
-    this.reportDragRegions();
-    const onResize = () => this.reportDragRegions();
+    // The host reveals the window after the first paint, so measure once layout is live.
+    const report = () => this.reportDragRegions();
+    report();
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => window.requestAnimationFrame(report));
+    }
+    const onResize = () => report();
     window.addEventListener("resize", onResize);
     this.detachResize = () => window.removeEventListener("resize", onResize);
+    // Window moves are driven by the page gesture, so it also has to report the
+    // pointer after it leaves the title bar (or the window).
+    const onMove = (event: MouseEvent) => {
+      if (!this.dragging) return;
+      // A hover (no button down) must never move the window: the gesture is over.
+      if ((event.buttons & 1) === 0) {
+        this.finishDrag();
+        return;
+      }
+      this.queueTrack(event.screenX, event.screenY);
+    };
+    const onUp = () => {
+      if (!this.dragging) return;
+      this.finishDrag();
+    };
+    window.addEventListener("mousemove", onMove);
+    window.addEventListener("mouseup", onUp);
+    window.addEventListener("blur", onUp);
+    this.detachTrack = () => {
+      window.removeEventListener("mousemove", onMove);
+      window.removeEventListener("mouseup", onUp);
+      window.removeEventListener("blur", onUp);
+    };
   }
 
   onDestroy() {
@@ -135,17 +204,74 @@ export default class TitleBar {
       window.clearInterval(this.pollTimer);
       this.pollTimer = null;
     }
+    if (this.dragFrame !== 0) {
+      window.cancelAnimationFrame(this.dragFrame);
+      this.dragFrame = 0;
+    }
     if (this.detachResize) this.detachResize();
+    if (this.detachTrack) this.detachTrack();
     this.detachResize = null;
+    this.detachTrack = null;
   }
 
   reportDragRegions() {
     const bar = document.querySelector(".titlebar");
     if (!bar) return;
-    const controls = document.querySelector(".titlebar__controls");
     const box = bar.getBoundingClientRect();
+    // A hidden host window lays out at 0x0; reporting that would pin the drag
+    // strip to an empty rect, so wait for the visible layout instead.
+    if (box.width < 1 || box.height < 1) return;
+    const controls = document.querySelector(".titlebar__controls");
     const reserved = controls ? controls.getBoundingClientRect().width : 132;
-    windowDragRegions([{ x: 0, y: 0, width: Math.max(0, box.width - reserved), height: box.height }]).catch(() => undefined);
+    windowDragRegions([
+      { x: box.left, y: box.top, width: Math.max(0, box.width - reserved), height: box.height },
+    ]).catch(() => undefined);
+  }
+
+  /** The host has no caption of its own; anchor the page gesture on the title bar. */
+  startDrag(event: MouseEvent) {
+    if (event.button !== 0) return;
+    const target = event.target as Element | null;
+    if (target && typeof target.closest === "function" && target.closest("button")) return;
+    const scale = typeof window === "undefined" ? 1 : (window.devicePixelRatio || 1);
+    this.dragging = true;
+    this.dragX = event.screenX;
+    this.dragY = event.screenY;
+    windowStartDrag(event.screenX, event.screenY, scale).catch(() => {
+      this.dragging = false;
+    });
+  }
+
+  /**
+   * One host message per animation frame, carrying only the newest pointer
+   * position. Sending every mousemove made the window trail the cursor badly.
+   */
+  queueTrack(x: number, y: number) {
+    this.dragX = x;
+    this.dragY = y;
+    if (this.dragFrame !== 0) return;
+    this.dragFrame = window.requestAnimationFrame(() => {
+      this.dragFrame = 0;
+      windowTrackTo(this.dragX, this.dragY).catch(() => undefined);
+    });
+  }
+
+  finishDrag() {
+    this.dragging = false;
+    if (this.dragFrame !== 0) {
+      // Flush the last pending pointer position before the gesture ends.
+      window.cancelAnimationFrame(this.dragFrame);
+      this.dragFrame = 0;
+      windowTrackTo(this.dragX, this.dragY).catch(() => undefined);
+    }
+    windowEndTrack().catch(() => undefined);
+  }
+
+  /** Native captions maximize on double-click; mirror that on the drawn bar. */
+  startTitlebarDoubleClick(event: MouseEvent) {
+    const target = event.target as Element | null;
+    if (target && typeof target.closest === "function" && target.closest("button")) return;
+    this.toggleMaximize();
   }
 
   runtimeClass(): string {

@@ -2,7 +2,11 @@
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 
-/** The orthogonal export surface of `jarvis-napi` (napi-derive maps snake_case to camelCase). */
+/**
+ * The orthogonal export surface of `jarvis-napi`. This is the only camelCase
+ * boundary: the Rust core stays snake_case (future PyO3-friendly), napi-derive
+ * camelCases function names and the boundary structs camelCase payload keys.
+ */
 export type JarvisNative = {
     contractVersion(): string;
     capabilityCatalogJson(): string;
@@ -10,6 +14,9 @@ export type JarvisNative = {
     mcpToolDefinitionsJson(): string;
     mcpHandleRequest(requestJson: string): string | null;
     sandboxHostRegistryJson(): string;
+    sandboxRunJson(requestJson: string): string;
+    providerSmsSendJson(requestJson: string): string;
+    providerMockSmsMessagesJson(): string;
 };
 
 /** Platform coverage declared by an installed shard. */

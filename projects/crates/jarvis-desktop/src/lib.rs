@@ -14,6 +14,8 @@ use serde_json::{json, Value};
 use wae::harness::{self, PlatformHarness};
 use wae::webview::{DragRect, IpcHandler, IpcOutcome, IpcSink, OpenOptions};
 
+mod frameless;
+
 /// Latest drag-region list queued by the page; the window thread applies it.
 type DragQueue = Arc<Mutex<Option<Vec<DragRect>>>>;
 
@@ -21,14 +23,34 @@ const WINDOW_TITLE: &str = "MyJarvis";
 const WINDOW_WIDTH: i32 = 1240;
 const WINDOW_HEIGHT: i32 = 780;
 
-/// Window operations queued by the IPC worker and applied on the window thread.
+/// Frameless resize handles drawn by the page (`window.startResize`).
 #[derive(Debug, Clone, Copy)]
-enum WindowCommand {
-    Minimize,
-    ToggleMaximize,
+enum ResizeEdge {
+    Top,
+    Bottom,
+    Left,
+    Right,
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
 }
 
-type WindowQueue = Arc<Mutex<Vec<WindowCommand>>>;
+impl ResizeEdge {
+    fn parse(raw: &str) -> Option<Self> {
+        match raw {
+            "top" => Some(Self::Top),
+            "bottom" => Some(Self::Bottom),
+            "left" => Some(Self::Left),
+            "right" => Some(Self::Right),
+            "top-left" => Some(Self::TopLeft),
+            "top-right" => Some(Self::TopRight),
+            "bottom-left" => Some(Self::BottomLeft),
+            "bottom-right" => Some(Self::BottomRight),
+            _ => None,
+        }
+    }
+}
 
 /// Loopback runtime gateway used by the page bridge.
 struct Gateway {
@@ -87,7 +109,6 @@ impl Gateway {
 /// resolve concurrent calls without a FIFO assumption.
 struct ShellIpc {
     gateway: Gateway,
-    window: WindowQueue,
     regions: DragQueue,
 }
 
@@ -98,7 +119,8 @@ impl IpcHandler for ShellIpc {
             return IpcOutcome::ReplyToPage(reply_error(0, "invalid json"));
         };
         let id = request.get("id").and_then(Value::as_u64).unwrap_or(0);
-        match request.get("type").and_then(Value::as_str).unwrap_or_default() {
+        let kind = request.get("type").and_then(Value::as_str).unwrap_or_default();
+        match kind {
             "dispatch" => {
                 let app_id = request.get("appId").and_then(Value::as_str).unwrap_or_default();
                 let method = request.get("method").and_then(Value::as_str).unwrap_or_default();
@@ -112,13 +134,38 @@ impl IpcHandler for ShellIpc {
                 }
             }
             "health" => IpcOutcome::ReplyToPage(reply(id, json!({ "ok": true, "data": self.gateway.health() }))),
-            "window.minimize" => {
-                self.window.lock().expect("window queue").push(WindowCommand::Minimize);
-                IpcOutcome::ReplyToPage(reply(id, json!({ "ok": true, "result": true })))
+            "window.minimize" => window_result(id, frameless::minimize()),
+            "window.toggleMaximize" => window_result(id, frameless::toggle_maximize()),
+            // Frameless gestures: the page reports screen coordinates, so the same
+            // messages drive real pointer input and a harness-driven gesture.
+            "window.startDrag" => {
+                let result = page_point(&request)
+                    .ok_or_else(|| "window.startDrag needs `x` and `y`".to_owned())
+                    .and_then(|(x, y)| frameless::begin_drag(x, y, page_scale(&request)));
+                window_result(id, result)
             }
-            "window.toggleMaximize" => {
-                self.window.lock().expect("window queue").push(WindowCommand::ToggleMaximize);
-                IpcOutcome::ReplyToPage(reply(id, json!({ "ok": true, "result": true })))
+            "window.startResize" => {
+                let result = request
+                    .get("edge")
+                    .and_then(Value::as_str)
+                    .and_then(ResizeEdge::parse)
+                    .ok_or_else(|| "window.startResize needs a valid `edge`".to_owned())
+                    .and_then(|edge| {
+                        let (x, y) = page_point(&request)
+                            .ok_or_else(|| "window.startResize needs `x` and `y`".to_owned())?;
+                        frameless::begin_resize(edge, x, y, page_scale(&request))
+                    });
+                window_result(id, result)
+            }
+            "window.trackTo" => {
+                if let Some((x, y)) = page_point(&request) {
+                    frameless::track_to(x, y);
+                }
+                window_result(id, Ok(()))
+            }
+            "window.endTrack" => {
+                frameless::end_track();
+                window_result(id, Ok(()))
             }
             "window.dragRegions" => {
                 let rects = request.get("rects").and_then(Value::as_array).cloned().unwrap_or_default();
@@ -139,6 +186,25 @@ impl IpcHandler for ShellIpc {
             "window.close" => IpcOutcome::CloseWindow,
             other => IpcOutcome::ReplyToPage(reply_error(id, &format!("unknown message type `{other}`"))),
         }
+    }
+}
+
+/// Page pointer position (CSS px) carried by frameless window messages.
+fn page_point(request: &Value) -> Option<(f64, f64)> {
+    let x = request.get("x").and_then(Value::as_f64)?;
+    let y = request.get("y").and_then(Value::as_f64)?;
+    Some((x, y))
+}
+
+/// Page pixels → physical pixels factor (`window.devicePixelRatio`).
+fn page_scale(request: &Value) -> f64 {
+    request.get("scale").and_then(Value::as_f64).filter(|value| value.is_finite() && *value > 0.0).unwrap_or(1.0)
+}
+
+fn window_result(id: u64, result: Result<(), String>) -> IpcOutcome {
+    match result {
+        Ok(()) => IpcOutcome::ReplyToPage(reply(id, json!({ "ok": true, "result": true }))),
+        Err(error) => IpcOutcome::ReplyToPage(reply_error(id, &error)),
     }
 }
 
@@ -180,22 +246,6 @@ fn resolve_content_dir() -> Result<PathBuf, String> {
     ))
 }
 
-fn drain_window_commands(host: &mut PlatformHarness, queue: &WindowQueue) {
-    let commands: Vec<WindowCommand> = {
-        let mut queue = queue.lock().expect("window queue");
-        queue.drain(..).collect()
-    };
-    for command in commands {
-        let result = match command {
-            WindowCommand::Minimize => host.host_mut().minimize(),
-            WindowCommand::ToggleMaximize => host.host_mut().toggle_maximize(),
-        };
-        if let Err(error) = result {
-            eprintln!("desktop shell: window command failed: {error}");
-        }
-    }
-}
-
 /// Start the desktop shell and run its event loop until the window closes.
 pub fn run() {
     if let Err(error) = run_inner() {
@@ -215,9 +265,8 @@ fn drain_drag_regions(host: &mut PlatformHarness, queue: &DragQueue) {
 
 fn run_inner() -> Result<(), Box<dyn std::error::Error>> {
     let content_dir = resolve_content_dir()?;
-    let window: WindowQueue = Arc::new(Mutex::new(Vec::new()));
     let regions: DragQueue = Arc::new(Mutex::new(None));
-    let handler = ShellIpc { gateway: Gateway::from_env(), window: Arc::clone(&window), regions: Arc::clone(&regions) };
+    let handler = ShellIpc { gateway: Gateway::from_env(), regions: Arc::clone(&regions) };
     let mut options = OpenOptions::from_content_dir(content_dir.display().to_string(), WINDOW_TITLE);
     options.width = WINDOW_WIDTH;
     options.height = WINDOW_HEIGHT;
@@ -226,6 +275,9 @@ fn run_inner() -> Result<(), Box<dyn std::error::Error>> {
     // Harness runs stay off the desktop unless explicitly asked to show.
     options.hidden = std::env::var("WAE_HARNESS_HIDDEN").is_ok_and(|value| value == "1");
     let mut host = PlatformHarness::open(options, Box::new(handler))?;
+    // Drop the native sizing frame so the page owns the whole surface; the page
+    // then drives both the move and resize loops through the bridge.
+    frameless::install();
 
     // Harness mode: serve one control session, then exit. `serve_from_env` keeps
     // pumping while it waits for the client, so the first frame is not delayed.
@@ -235,7 +287,6 @@ fn run_inner() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     while host.host_mut().pump() {
-        drain_window_commands(&mut host, &window);
         drain_drag_regions(&mut host, &regions);
         std::thread::sleep(Duration::from_millis(2));
     }
