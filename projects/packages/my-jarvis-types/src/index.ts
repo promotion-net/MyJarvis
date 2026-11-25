@@ -68,7 +68,7 @@ export interface Capability {
 export const CAPABILITIES: readonly Capability[] = [
     {
         id: "backend:provision",
-        summary: "Provision a loopback port and a dedicated SQLite file for an app",
+        summary: "Provision a loopback port and a dedicated YYDB `.yydx` database for an app",
         inputSchema: {
             type: "object",
             properties: {name: {type: "string"}},
@@ -211,7 +211,7 @@ export const CAPABILITIES: readonly Capability[] = [
     },
     {
         id: "im:messages",
-        summary: "Page one conversation's messages by sequence, oldest first",
+        summary: "Page one conversation's messages oldest-last, newest-last slice by sequence",
         inputSchema: {
             type: "object",
             properties: {
@@ -269,7 +269,7 @@ export const CAPABILITIES: readonly Capability[] = [
         summary: "Toggle one emoji reaction on a message",
         inputSchema: {
             type: "object",
-            properties: {messageId: {type: "string"}, emoji: {type: "string"}, on: {type: "boolean"}},
+            properties: {messageId: {type: "string"}, emoji: {type: "string"}, on: {type: "boolean", default: false}},
             required: ["messageId", "emoji"],
             additionalProperties: false,
         },
@@ -417,7 +417,7 @@ export const CAPABILITIES: readonly Capability[] = [
             type: "object",
             properties: {
                 title: {type: "string"},
-                day: {type: "integer"},
+                day: {type: "integer", description: "Day index in the host calendar grid"},
                 start: {type: "string"},
                 end: {type: "string"},
                 place: {type: "string"},
@@ -462,7 +462,7 @@ export const CAPABILITIES: readonly Capability[] = [
         summary: "Mark a task done or reopen it",
         inputSchema: {
             type: "object",
-            properties: {taskId: {type: "string"}, done: {type: "boolean"}},
+            properties: {taskId: {type: "string"}, done: {type: "boolean", default: true}},
             required: ["taskId"],
             additionalProperties: false,
         },

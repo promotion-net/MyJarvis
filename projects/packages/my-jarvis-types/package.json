@@ -16,12 +16,7 @@
     "scripts": {
         "build": "tsc -p tsconfig.json"
     },
-    "peerDependencies": {
-        "zod": ">=3.22"
-    },
-    "peerDependenciesMeta": {
-        "zod": {
-            "optional": true
-        }
+    "dependencies": {
+        "@voml/vos": "^0.0.9"
     }
 }
