@@ -4,8 +4,8 @@
 //! the native sizing frame — the light strip above the drawn title bar. WebView2
 //! also renders into a child HWND, so the host's `WM_NCHITTEST` drag regions
 //! never receive the pointer. The shell therefore removes the frame here and
-//! tracks the page's own drag/resize gestures by their screen coordinates, which
-//! keeps the whole gesture drivable from `wae-harness` too.
+//! hands real caption gestures to Windows. Resize handles and synthetic harness
+//! movements use screen coordinates supplied by the page.
 
 #[cfg(windows)]
 mod imp {
@@ -13,7 +13,7 @@ mod imp {
     use std::sync::atomic::{AtomicBool, AtomicIsize, Ordering};
     use std::sync::Mutex;
 
-    use windows::Win32::Foundation::{HWND, LPARAM, LRESULT, RECT, WPARAM};
+    use windows::Win32::Foundation::{POINT, HWND, LPARAM, LRESULT, RECT, WPARAM};
     use windows::Win32::Graphics::Dwm::{
         DwmSetWindowAttribute, DWM_WINDOW_CORNER_PREFERENCE, DWMWA_WINDOW_CORNER_PREFERENCE,
         DWMWCP_ROUND,
@@ -22,6 +22,8 @@ mod imp {
         GetMonitorInfoW, MonitorFromWindow, MONITORINFO, MONITOR_DEFAULTTONEAREST,
     };
     use windows::Win32::System::Threading::GetCurrentThreadId;
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, ReleaseCapture, VK_LBUTTON};
+    use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, HTCAPTION, WM_NCLBUTTONDOWN};
     use windows::Win32::UI::WindowsAndMessaging::{
         CallWindowProcW, DefWindowProcW, EnumThreadWindows, GetClassNameW, GetClientRect,
         GetWindowLongPtrW, GetWindowRect, IsZoomed, PostMessageW, SendMessageW, SetWindowLongPtrW,
@@ -52,6 +54,14 @@ mod imp {
     }
 
     const WM_APP_TRACK: u32 = WM_APP + 1;
+    const WM_APP_CAPTION: u32 = WM_APP + 23;
+
+    // Transfer the gesture to the owning thread. Windows manages capture,
+    // snap targets, DPI transitions and restoring a maximized window.
+    pub fn native_drag() -> Result<(), String> {
+        unsafe { PostMessageW(Some(root()?), WM_APP_CAPTION, WPARAM(0), LPARAM(0)) }
+            .map_err(|error| error.to_string())
+    }
 
     static PENDING: Mutex<Option<Target>> = Mutex::new(None);
     static QUEUED: AtomicBool = AtomicBool::new(false);
@@ -138,6 +148,10 @@ mod imp {
             let _ = ShowWindow(hwnd, next);
         }
         Ok(())
+    }
+
+    pub fn is_maximized() -> bool {
+        root().is_ok_and(|hwnd| unsafe { IsZoomed(hwnd).as_bool() })
     }
 
     /// Title bar pressed: anchor the gesture at the page's screen coordinates.
@@ -322,6 +336,17 @@ mod imp {
         wparam: WPARAM,
         lparam: LPARAM,
     ) -> LRESULT {
+        if message == WM_APP_CAPTION {
+            unsafe {
+                let mut point = POINT::default();
+                if GetAsyncKeyState(VK_LBUTTON.0 as i32) < 0 && GetCursorPos(&mut point).is_ok() {
+                    let _ = ReleaseCapture();
+                    let xy = (point.x & 0xffff) | ((point.y & 0xffff) << 16);
+                    return DefWindowProcW(hwnd, WM_NCLBUTTONDOWN, WPARAM(HTCAPTION as usize), LPARAM(xy as isize));
+                }
+            }
+            return LRESULT(0);
+        }
         if message == WM_APP_TRACK {
             QUEUED.store(false, Ordering::SeqCst);
             apply_pending(hwnd);
@@ -361,6 +386,12 @@ mod imp {
 
     pub fn install() {}
 
+    pub fn is_maximized() -> bool { false }
+
+    pub fn native_drag() -> Result<(), String> {
+        Err("Native caption dragging is unavailable".to_owned())
+    }
+
     pub fn end_track() {}
 
     pub fn minimize() -> Result<(), String> {
@@ -382,4 +413,4 @@ mod imp {
     }
 }
 
-pub use imp::{begin_drag, begin_resize, end_track, install, minimize, toggle_maximize, track_to};
+pub use imp::{begin_drag, begin_resize, end_track, install, is_maximized, minimize, native_drag, toggle_maximize, track_to};

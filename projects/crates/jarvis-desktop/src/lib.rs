@@ -112,12 +112,33 @@ impl Gateway {
 /// Page bridge: JSON in, JSON out. Replies carry the request `id` so the page can
 /// resolve concurrent calls without a FIFO assumption.
 struct ShellIpc {
-    gateway: Gateway,
+    requests: std::sync::mpsc::SyncSender<(Value, IpcSink)>,
     regions: DragQueue,
 }
 
+// Preserve request order without blocking the IPC worker that handles caption gestures.
+fn gateway_request(gateway: &Gateway, request: Value) -> String {
+    let id = request["id"].as_u64().unwrap_or_default();
+    match request["type"].as_str().unwrap_or_default() {
+        "dispatch" => {
+            let app_id = request.get("appId").and_then(Value::as_str).unwrap_or_default();
+            let method = request.get("method").and_then(Value::as_str).unwrap_or_default();
+            let params = request.get("params").cloned().unwrap_or(Value::Null);
+            if app_id.is_empty() || method.is_empty() {
+                return reply_error(id, "dispatch needs `appId` and `method`");
+            }
+            match gateway.dispatch(app_id, method, params) {
+                Ok(result) => reply(id, json!({ "ok": true, "result": result })),
+                Err(error) => reply_error(id, &error),
+            }
+        }
+        "health" => reply(id, json!({ "ok": true, "data": gateway.health() })),
+        _ => reply_error(id, "invalid gateway request"),
+    }
+}
+
 impl IpcHandler for ShellIpc {
-    fn on_ipc(&mut self, message: &str, _sink: &IpcSink) -> IpcOutcome {
+    fn on_ipc(&mut self, message: &str, sink: &IpcSink) -> IpcOutcome {
         let Ok(request) = serde_json::from_str::<Value>(message)
         else {
             return IpcOutcome::ReplyToPage(reply_error(0, "invalid json"));
@@ -125,23 +146,20 @@ impl IpcHandler for ShellIpc {
         let id = request.get("id").and_then(Value::as_u64).unwrap_or(0);
         let kind = request.get("type").and_then(Value::as_str).unwrap_or_default();
         match kind {
-            "dispatch" => {
-                let app_id = request.get("appId").and_then(Value::as_str).unwrap_or_default();
-                let method = request.get("method").and_then(Value::as_str).unwrap_or_default();
-                let params = request.get("params").cloned().unwrap_or(Value::Null);
-                if app_id.is_empty() || method.is_empty() {
-                    return IpcOutcome::ReplyToPage(reply_error(id, "dispatch needs `appId` and `method`"));
-                }
-                match self.gateway.dispatch(app_id, method, params) {
-                    Ok(result) => IpcOutcome::ReplyToPage(reply(id, json!({ "ok": true, "result": result }))),
-                    Err(error) => IpcOutcome::ReplyToPage(reply_error(id, &error)),
+            "dispatch" | "health" => {
+                match self.requests.try_send((request, sink.clone())) {
+                    Ok(()) => IpcOutcome::Ignored,
+                    Err(_) => IpcOutcome::ReplyToPage(reply_error(id, "gateway busy")),
                 }
             }
-            "health" => IpcOutcome::ReplyToPage(reply(id, json!({ "ok": true, "data": self.gateway.health() }))),
+            "window.isMaximized" => IpcOutcome::ReplyToPage(reply(id, json!({
+                "ok": true, "result": frameless::is_maximized()
+            }))),
             "window.minimize" => window_result(id, frameless::minimize()),
             "window.toggleMaximize" => window_result(id, frameless::toggle_maximize()),
             // Frameless gestures: the page reports screen coordinates, so the same
             // messages drive real pointer input and a harness-driven gesture.
+            "window.nativeDrag" => window_result(id, frameless::native_drag()),
             "window.startDrag" => {
                 let result = page_point(&request)
                     .ok_or_else(|| "window.startDrag needs `x` and `y`".to_owned())
@@ -269,7 +287,14 @@ fn drain_drag_regions(host: &mut PlatformHarness, queue: &DragQueue) {
 
 fn run_inner() -> Result<(), Box<dyn std::error::Error>> {
     let regions: DragQueue = Arc::new(Mutex::new(None));
-    let handler = ShellIpc { gateway: Gateway::from_env(), regions: Arc::clone(&regions) };
+    let (requests, incoming) = std::sync::mpsc::sync_channel::<(Value, IpcSink)>(64);
+    std::thread::Builder::new().name("desktop-gateway".into()).spawn(move || {
+        let gateway = Gateway::from_env();
+        for (request, sink) in incoming {
+            let _ = sink.post(&gateway_request(&gateway, request));
+        }
+    })?;
+    let handler = ShellIpc { requests, regions: Arc::clone(&regions) };
     // Dev override: `MJ_UI_URL` loads the live `vmz dev` server so the shell runs
     // the latest source through the real WAE bridge (window controls, health and
     // mj.* dispatch all work); otherwise serve the built content dir.

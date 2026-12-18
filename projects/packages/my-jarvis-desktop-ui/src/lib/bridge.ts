@@ -145,7 +145,7 @@ export async function runtimeHealth(): Promise<RuntimeHealth> {
 }
 
 /** Window chrome actions handled by the WAE host. */
-export function windowCommand(command: "minimize" | "toggleMaximize" | "close"): Promise<unknown> {
+export function windowCommand(command: "minimize" | "toggleMaximize" | "isMaximized" | "nativeDrag" | "close"): Promise<unknown> {
     return send("window." + command);
 }
 
