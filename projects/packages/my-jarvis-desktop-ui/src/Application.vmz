@@ -27,24 +27,30 @@
   --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Consolas, monospace;
   --panel: #fff;
+  --rail: rgba(225,239,255,.45);
+  --mist: #d5eaff;
+  --glow: #e4e3ff;
+  --surface: rgba(255,255,255,.68);
+  --active-tab: #fff;
+  --tab-shadow: 0 2px 7px rgba(46,81,122,.075);
   --chat: #fff;
-  --soft: #f4f4f6;
-  --field: rgba(33,35,46,.045);
-  --hover: rgba(29,32,40,.055);
-  --line: rgba(28,31,39,.095);
-  --text-1: #1c1c1e;
-  --text-2: #51535b;
-  --text-3: #797b83;
-  --accent: #316ad9;
+  --soft: #f3f7fb;
+  --field: rgba(74,108,148,.065);
+  --hover: rgba(61,125,183,.085);
+  --line: rgba(57,88,125,.09);
+  --text-1: #202b3b;
+  --text-2: #506077;
+  --text-3: #68798f;
+  --accent: #2585ef;
   --accent-hover: #2056bd;
-  --accent-soft: #ebf1ff;
-  --accent-ink: #285bb4;
+  --accent-soft: #e3f1ff;
+  --accent-ink: #1166bf;
   --danger: #ce3640;
-  --shell-bg: #f3f4f6;
-  --glass: rgba(250,250,251,.76);
+  --shell-bg: #edf5fc;
+  --glass: rgba(248,252,255,.66);
   --frost: rgba(255,255,255,.87);
   --rim: rgba(255,255,255,.85);
-  --shadow: 0 7px 30px rgba(24,27,38,.065), 0 2px 5px rgba(24,27,38,.035);
+  --shadow: 0 10px 32px rgba(42,87,137,.075), 0 2px 6px rgba(32,75,117,.045);
   color: var(--text-1);
   font: 14px/1.45 var(--font);
   isolation: isolate;
@@ -54,7 +60,10 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: linear-gradient(130deg, var(--shell-bg), var(--panel) 48%);
+  background:
+    radial-gradient(ellipse 58% 78% at 0 0, var(--mist), transparent 96%),
+    radial-gradient(ellipse 38% 55% at 0 100%, var(--glow), transparent 100%),
+    var(--shell-bg);
 }
 /* Invisible resize handles: the page replaces the native sizing frame. */
 .frame-resize {
@@ -118,24 +127,29 @@
   cursor: nwse-resize;
 }
 .app-frame[data-theme="dark"] {
-  --panel: #1d1d20;
-  --chat: #1a1e26;
-  --soft: #2b303b;
-  --field: #262b36;
+  --panel: #1d222b;
+  --chat: #1d222b;
+  --soft: #252e3b;
+  --field: rgba(190,212,255,.075);
   --hover: rgba(255, 255, 255, 0.06);
-  --line: #333a48;
+  --line: rgba(189,213,255,.1);
   --text-1: #e7ebf2;
   --text-2: #a6afc0;
-  --text-3: #6f7889;
-  --accent: #2075df;
+  --mist: #21364e;
+  --glow: #282944;
+  --rail: rgba(19,28,45,.33);
+  --surface: rgba(50,62,78,.70);
+  --active-tab: #35475e;
+  --tab-shadow: 0 2px 7px rgba(0,0,0,.15);
+  --accent: #519ffa;
   --accent-hover: #409cff;
-  --accent-soft: #1c2a42;
-  --accent-ink: #7ab8ff;
+  --accent-soft: #243e5e;
+  --accent-ink: #95caff;
   --danger: #ff453a;
 
-  --shell-bg: #121215;
-  --glass: rgba(22,22,25,.86);
-  --frost: rgba(42,42,46,.92);
+  --shell-bg: #181e28;
+  --glass: rgba(34,44,58,.63);
+  --frost: rgba(43,53,69,.91);
   --rim: rgba(255,255,255,.09);
   --text-3: #95a7be;
   color-scheme: dark;

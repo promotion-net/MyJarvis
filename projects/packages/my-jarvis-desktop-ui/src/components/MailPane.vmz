@@ -97,7 +97,7 @@
   border: 0;
   background: var(--accent-soft);
   color: var(--accent-ink);
-  border-radius: 8px;
+  border-radius: 11px;
   padding: 4px 9px;
   font-size: 12px;
   cursor: pointer;
@@ -108,7 +108,7 @@
   justify-content: space-between;
   border: 0;
   background: transparent;
-  border-radius: 8px;
+  border-radius: 11px;
   padding: 7px 10px;
   font-size: 13px;
   color: var(--text-2);
@@ -126,8 +126,8 @@
 .mail__folders_badge {
   min-width: 18px;
   border-radius: 999px;
-  background: var(--danger);
-  color: #fff;
+  background: var(--accent-ink);
+  color: var(--panel);
   font-size: 10.5px;
   text-align: center;
   padding: 1px 5px;
@@ -151,8 +151,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 0 20px;
-  border-bottom: 1px solid var(--line);
+  padding: 0 22px;
   background: var(--panel);
 }
 .mail__list_count {
@@ -162,6 +161,7 @@
 .mail__list_scroll {
   flex: none;
   max-height: 46%;
+  padding: 0 10px 9px;
   overflow-y: auto;
   border-bottom: 1px solid var(--line);
 }
@@ -171,9 +171,10 @@
   gap: 10px;
   align-items: flex-start;
   border: 0;
-  border-bottom: 1px solid var(--line);
-  background: var(--panel);
-  padding: 10px 16px;
+  border-radius: 13px;
+  background: transparent;
+  color: var(--text-1);
+  padding: 11px 12px;
   cursor: pointer;
   text-align: left;
 }
@@ -252,7 +253,7 @@
 .mail__read_actions button {
   border: 1px solid var(--line);
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: 11px;
   padding: 6px 12px;
   font-size: 12.5px;
   color: var(--text-2);
@@ -286,7 +287,7 @@
 .mail__compose input,
 .mail__compose textarea {
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: 11px;
   background: var(--field);
   padding: 8px 10px;
   font: 400 13px/1.5 var(--font);
@@ -310,7 +311,7 @@
 .mail__compose_tools button {
   border: 1px solid var(--line);
   background: var(--panel);
-  border-radius: 8px;
+  border-radius: 11px;
   padding: 7px 10px;
   font-size: 12.5px;
   cursor: pointer;

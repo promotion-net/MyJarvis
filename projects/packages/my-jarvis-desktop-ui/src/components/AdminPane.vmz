@@ -9,12 +9,12 @@
         :class="rowClass(s.id)"
         @click="pick(s.id)"
       >
-        <Icon :name="s.icon" size="md" />
+        <JarvisIcon :name="s.icon" size="md" />
         <span>{{ s.label }}</span>
       </button>
       <div class="admin__tree_spacer"></div>
       <button type="button" class="admin__tree_dev" @click="openDev">
-        <Icon name="develop.terminal" size="md" />
+        <JarvisIcon name="develop.terminal" size="md" />
         <span>Developer mode</span>
       </button>
     </aside>
@@ -71,7 +71,7 @@
 
       <div v-else-if="section === 'org'" class="admin__rows">
         <div v-for="d in depts" :key="d" class="admin__rows_item">
-          <Icon name="nav.contacts" size="md" />
+          <JarvisIcon name="nav.contacts" size="md" />
           <span class="admin__rows_who">
             <b>{{ d }}</b>
             <i>{{ countDept(d) }} member(s) in the local view</i>
@@ -80,7 +80,7 @@
       </div>
 
       <div v-else class="admin__placeholder">
-        <Icon :name="activeSection ? activeSection.icon : 'action.sidebar'" size="lg" />
+        <JarvisIcon :name="activeSection ? activeSection.icon : 'action.sidebar'" size="lg" />
         <p>{{ activeSection ? activeSection.note : "" }}</p>
       </div>
     </section>

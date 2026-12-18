@@ -4,7 +4,7 @@
       <div class="agents__head">
         <span class="agents__title">Agents</span>
         <button class="agents__add" type="button" title="New agent" @click="newAgent">
-          <Icon name="action.plus" size="sm" />
+          <JarvisIcon name="action.plus" size="sm" />
         </button>
       </div>
       <div class="agents__scroll">

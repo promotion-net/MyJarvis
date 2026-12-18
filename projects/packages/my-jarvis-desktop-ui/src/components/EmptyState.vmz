@@ -1,6 +1,6 @@
 <template>
   <section class="empty">
-    <span class="empty__icon"><Icon :name="icon" size="lg" /></span>
+    <span class="empty__icon"><JarvisIcon :name="icon" size="lg" /></span>
     <b class="empty__title">{{ title }}</b>
     <p class="empty__note">{{ note }}</p>
     <span class="empty__cap">{{ capability }}</span>

@@ -1,7 +1,7 @@
 <template>
   <aside class="list explorer-panel">
     <label class="list__search">
-      <Icon name="action.search" size="sm" />
+      <JarvisIcon name="action.search" size="sm" />
       <input class="list__input" type="search" placeholder="Search chats" aria-label="Search chats" :value="query" @input="onQuery" />
       <kbd v-if="!query">Ctrl F</kbd>
     </label>
@@ -20,7 +20,8 @@
         :class="rowClass(c.id)"
         @click="choose(c.id)"
       >
-        <Icon :name="c.kind === 'assistant' ? 'feature.assistant' : 'nav.chat'" size="md" />
+        <span v-if="c.kind === 'assistant'" class="avatar list__chief"><JarvisIcon name="feature.assistant" size="lg" /></span>
+        <span v-else :class="'avatar avatar--md avatar--' + c.tone">{{ c.initials }}</span>
         <span class="list__copy">
           <span class="list__title">{{ c.title }}</span>
           <span v-if="c.preview" class="list__preview">{{ c.preview }}</span>
@@ -33,23 +34,27 @@
 </template>
 
 <style>
-.list { min-height: 0; display: flex; flex-direction: column; padding: 12px 10px; }
+.list { min-height: 0; display: flex; flex-direction: column; padding: 8px 10px; }
 .list__copy { display: grid; flex: 1; min-width: 0; gap: 2px; }
-.list__preview, .list__time { color: var(--text-3); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.list__preview, .list__time { color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list__search {
   display: flex; align-items: center; flex: none; gap: 7px; height: 34px; padding: 0 9px;
-  border-radius: 8px; background: var(--field); color: var(--text-3);
+  border-radius: 12px; background: var(--surface); color: var(--text-3);
 }
 .list__input { width: 0; flex: 1; font: 13px var(--font); color: var(--text-1); background: transparent; outline: none; border: 0; }
 .list__input::placeholder { color: var(--text-3); }
 .list__search:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
 .list__search kbd { font: 11px var(--font); white-space: nowrap; }
 .list__search:focus-within kbd { display: none; }
-.list__heading { color: var(--text-3); padding: 20px 12px 7px; font-weight: 500; font-size: 12px; }
+.list__heading { color: var(--text-3); padding: 17px 10px 8px; font-weight: 500; font-size: 12px; }
 .list__scroll { min-height: 0; overflow-y: auto; }
-.list__row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px 10px; min-height: 40px; background: none; border: 0; border-radius: 7px; cursor: pointer; color: var(--text-1); text-align: left; font-size: 14px; }
+.list__row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px 10px; min-height: 56px; background: none; border: 0; border-radius: 14px; cursor: pointer; color: var(--text-1); text-align: left; font-size: 14px; }
 .list__row:hover { background: var(--hover); }
-.list__row--on { background: var(--accent-soft); color: var(--accent-ink); }
+.list__row--on, .list__row--on:hover { background: var(--accent-soft); }
+.list__row--on .list__title { font-weight: 600; }
+.list .list__chief { width: 36px; height: 36px; background: linear-gradient(145deg,#56c9fc,#4b83ef 68%,#837ae8); color: white; }
+.list__chief .mj-icon__shape { fill-opacity: 1; }
+.list__chief .mj-icon__detail { stroke: #4987eb; stroke-width: 2.5; }
 .list__title { flex: 1; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
 .list__badge { color: var(--accent); font-size: 12px; }
 .list__note { font-size: 12px; color: var(--text-2); padding: 0 10px; overflow-wrap: anywhere; }

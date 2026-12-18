@@ -1,13 +1,13 @@
 <template>
   <header class="titlebar" @dblclick="startTitlebarDoubleClick">
     <div class="titlebar__drag" @mousedown="armDrag">
-      <svg viewBox="0 0 28 28" width="19" height="19" fill="none" aria-hidden="true">
-        <rect width="28" height="28" rx="8" fill="currentColor"/>
-        <path d="M6 19V9l8 8 8-8v10" stroke="var(--panel)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"/>
+      <svg viewBox="0 0 28 28" width="22" height="22" fill="none" aria-hidden="true">
+        <rect width="28" height="28" rx="10" fill="var(--accent)"/>
+        <path d="M6 18.5v-8c0-1.8 1.7-2.4 2.9-.8l3.5 4.8q1.6 2 3.2 0l3.5-4.8c1.2-1.6 2.9-1 2.9.8v8" stroke="white" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"/>
       </svg>
       <b>MyJarvis</b>
     </div>
-    <button type="button" class="titlebar__quick" @click="quickOpen"><Icon name="action.search" size="sm" />Quick Open<kbd>Ctrl K</kbd></button>
+    <button type="button" class="titlebar__quick" @click="quickOpen"><JarvisIcon name="action.search" size="sm" />Quick Open<kbd>Ctrl K</kbd></button>
     <div class="titlebar__drag titlebar__tail" @mousedown="armDrag"></div>
     <button type="button" :class="runtimeClass()" :title="runtimeDetail" :aria-label="runtimeLabel" @click="probeRuntime">
       <span class="titlebar__dot"></span><span v-if="runtimeState !== 'ok'">{{ runtimeLabel }}</span>
@@ -28,12 +28,11 @@
 </template>
 <style>
 .titlebar {
-  flex: none; height: 36px; display: flex; align-items: center; user-select: none;
-  background: var(--glass); color: var(--text-1); border-bottom: 1px solid var(--line);
+  flex: none; height: 40px; display: flex; align-items: center; user-select: none;
+  color: var(--text-1);
 }
-.titlebar__drag { flex: 1; display: flex; align-items: center; gap: 8px; height: 100%; padding-left: 20px; touch-action: none; }
-.titlebar__drag { font-size: 13px; padding-left: 17px; }
-.titlebar__quick { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(32vw, 440px); height: 25px; border-radius: 6px; border: 1px solid var(--line); background: var(--field); color: var(--text-2); font: 12px var(--font); cursor: pointer;  }
+.titlebar__drag { flex: 1; display: flex; align-items: center; gap: 8px; height: 100%; padding-left: 19px; touch-action: none; font-size: 14px; }
+.titlebar__quick { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(32vw, 440px); height: 28px; border-radius: 15px; border: 1px solid var(--rim); background: var(--surface); color: var(--text-2); font: 12px var(--font); cursor: pointer;  }
 .titlebar__tail { flex: 1; padding-left: 0; }
 @media (min-width: 701px) { .titlebar__drag:first-child { flex-basis: 160px; } }
 .titlebar__quick kbd { font: 11px var(--font); color: var(--text-3); }
@@ -48,7 +47,7 @@
 .titlebar__runtime--off .titlebar__dot { background: #b4803c; }
 .titlebar__controls { display: flex; height: 100%; }
 .titlebar__btn { width: 46px; border: 0; display: grid; place-items: center; color: inherit; background: transparent; }
-.titlebar__btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.25; }
+.titlebar__btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
 .titlebar__btn:hover, .titlebar__runtime:hover { background: var(--hover); color: var(--text-1); }
 .titlebar__btn:active { background: var(--line); }
 .titlebar__btn--close:hover { background: #c42b1c; color: white; }

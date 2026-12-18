@@ -12,7 +12,7 @@
         <b>{{ a.name }}</b>
         <i>{{ a.plan }} · {{ a.quota }}</i>
       </span>
-      <span v-if="isCurrent(a.id)" class="menu__check"><Icon name="action.check" size="sm" /></span>
+      <span v-if="isCurrent(a.id)" class="menu__check"><JarvisIcon name="action.check" size="sm" /></span>
     </div>
     <div class="menu__line"></div>
     <div class="menu__action" @click="close">
@@ -35,8 +35,8 @@
   z-index: 30;
   padding: 8px;
   border-radius: 12px;
-  border: 1px solid rgba(20, 24, 32, 0.08);
-  background: rgba(255, 255, 255, 0.94);
+  border: 1px solid var(--line);
+  background: var(--frost);
   backdrop-filter: blur(24px) saturate(180%);
   -webkit-backdrop-filter: blur(24px) saturate(180%);
   box-shadow: 0 18px 44px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);

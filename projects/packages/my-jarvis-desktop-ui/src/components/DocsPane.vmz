@@ -38,7 +38,7 @@
         </div>
       </header>
       <div v-if="!activeDoc && !loading" class="docs__start">
-        <Icon name="file.document" size="lg" />
+        <JarvisIcon name="file.document" size="lg" />
         <b>{{ docs.length ? 'Open a document' : 'No documents yet' }}</b>
         <button type="button" @click="createDoc">Create a document</button>
       </div>

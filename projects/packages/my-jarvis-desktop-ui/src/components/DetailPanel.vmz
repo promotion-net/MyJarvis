@@ -2,7 +2,7 @@
   <aside class="detail">
     <header class="detail__head">
       <b>Conversation details</b>
-      <button type="button" title="Close details" aria-label="Close details" @click="close"><Icon name="action.close" size="md" /></button>
+      <button type="button" title="Close details" aria-label="Close details" @click="close"><JarvisIcon name="action.close" size="md" /></button>
     </header>
     <div class="detail__body">
       <b>{{ title }}</b>

@@ -36,7 +36,7 @@
           :class="objectClass(o.id)"
           @click="pickObject(o.id)"
         >
-          <Icon :name="iconFor(o.kind)" size="lg" />
+          <JarvisIcon :name="iconFor(o.kind)" size="lg" />
           <span>{{ o.name }}</span>
           <i>{{ o.size }}</i>
         </button>
