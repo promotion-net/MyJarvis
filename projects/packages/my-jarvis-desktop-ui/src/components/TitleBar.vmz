@@ -1,145 +1,61 @@
 <template>
-  <header
-    class="titlebar"
-    @mousedown="startDrag"
-    @dblclick="startTitlebarDoubleClick"
-  >
-    <span class="titlebar__mark">M</span>
-    <span class="titlebar__name">MyJarvis</span>
-    <button
-      type="button"
-      :class="runtimeClass()"
-      :title="runtimeDetail"
-      @click="probeRuntime"
-    >
-      <span class="titlebar__dot"></span>
-      <span>{{ runtimeLabel }}</span>
+  <header class="titlebar" @dblclick="startTitlebarDoubleClick">
+    <div class="titlebar__drag" @mousedown="armDrag">
+      <svg viewBox="0 0 28 28" width="19" height="19" fill="none" aria-hidden="true">
+        <rect width="28" height="28" rx="8" fill="currentColor"/>
+        <path d="M6 19V9l8 8 8-8v10" stroke="var(--panel)" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.7"/>
+      </svg>
+      <b>MyJarvis</b>
+    </div>
+    <button type="button" class="titlebar__quick" @click="quickOpen"><Icon name="action.search" size="sm" />Quick Open<kbd>Ctrl K</kbd></button>
+    <div class="titlebar__drag titlebar__tail" @mousedown="armDrag"></div>
+    <button type="button" :class="runtimeClass()" :title="runtimeDetail" :aria-label="runtimeLabel" @click="probeRuntime">
+      <span class="titlebar__dot"></span><span v-if="runtimeState !== 'ok'">{{ runtimeLabel }}</span>
     </button>
     <div class="titlebar__controls">
-      <button class="titlebar__btn" type="button" title="Minimize" @click="minimize">
-        <Icon name="action.minus" size="sm" />
+      <button class="titlebar__btn" type="button" title="Minimize" aria-label="Minimize" @click="minimize">
+        <svg viewBox="0 0 16 16"><path d="M2 8.5h12"/></svg>
       </button>
-      <button
-        type="button"
-        :class="maximized ? 'titlebar__btn is-maximized' : 'titlebar__btn'"
-        :title="maximized ? 'Restore' : 'Maximize'"
-        @click="toggleMaximize"
-      >
-        <!-- Both glyphs stay in the DOM; CSS swaps them so no reactive icon
-             re-render can leave the button empty. -->
-        <svg class="titlebar__glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M4 9V4H9" />
-          <path d="M15 4H20V9" />
-          <path d="M20 15V20H15" />
-          <path d="M9 20H4V15" />
-        </svg>
-        <svg class="titlebar__glyph titlebar__glyph--restore" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 3V10H3" />
-          <path d="M16 3V10H21" />
-          <path d="M16 21V14H21" />
-          <path d="M8 21V14H3" />
-        </svg>
+      <button type="button" class="titlebar__btn" :title="maximized ? 'Restore' : 'Maximize'" :aria-label="maximized ? 'Restore' : 'Maximize'" @click="toggleMaximize">
+        <svg v-if="maximized" viewBox="0 0 16 16"><path d="M5.5 5.5v-3h8v8h-3M2.5 5.5h8v8h-8z"/></svg>
+        <svg v-else viewBox="0 0 16 16"><path d="M2.5 2.5h11v11h-11z"/></svg>
       </button>
-      <button class="titlebar__btn titlebar__btn--close" type="button" title="Close" @click="closeWindow">
-        <Icon name="action.close" size="sm" />
+      <button class="titlebar__btn titlebar__btn--close" type="button" title="Close" aria-label="Close" @click="closeWindow">
+        <svg viewBox="0 0 16 16"><path d="M2.5 2.5l11 11m0-11-11 11"/></svg>
       </button>
     </div>
   </header>
 </template>
-
 <style>
 .titlebar {
-  flex: none;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 0 0 12px;
-  border-bottom: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.72);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
-  user-select: none;
+  flex: none; height: 36px; display: flex; align-items: center; user-select: none;
+  background: var(--glass); color: var(--text-1); border-bottom: 1px solid var(--line);
 }
-.titlebar__mark {
-  width: 20px;
-  height: 20px;
-  border-radius: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: linear-gradient(160deg, #23e38a, #0fa968);
-  color: #06301a;
-  font-size: 11px;
-  font-weight: 700;
-}
-.titlebar__name {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-1);
-}
-.titlebar__dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--text-3);
-}
+.titlebar__drag { flex: 1; display: flex; align-items: center; gap: 8px; height: 100%; padding-left: 20px; touch-action: none; }
+.titlebar__drag { font-size: 13px; padding-left: 17px; }
+.titlebar__quick { display: flex; align-items: center; justify-content: center; gap: 8px; width: min(32vw, 440px); height: 25px; border-radius: 6px; border: 1px solid var(--line); background: var(--field); color: var(--text-2); font: 12px var(--font); cursor: pointer;  }
+.titlebar__tail { flex: 1; padding-left: 0; }
+@media (min-width: 701px) { .titlebar__drag:first-child { flex-basis: 160px; } }
+.titlebar__quick kbd { font: 11px var(--font); color: var(--text-3); }
+.titlebar__quick:hover { background: var(--hover); }
+@media (max-width: 700px) { .titlebar__quick { display: none; } }
 .titlebar__runtime {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  height: 22px;
-  padding: 0 9px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--panel);
-  color: var(--text-2);
-  font-size: 11.5px;
-  cursor: pointer;
+  display: inline-flex; gap: 7px; align-items: center; height: 26px; border: 0; padding: 0 10px;
+  margin-right: 12px; font: 12px var(--font); color: var(--text-2); background: transparent; border-radius: 5px; cursor: pointer;
 }
-.titlebar__runtime--ok .titlebar__dot {
-  background: #12b76a;
-}
-.titlebar__runtime--off .titlebar__dot {
-  background: var(--danger);
-}
-.titlebar__controls {
-  margin-left: auto;
-  display: flex;
-  align-items: stretch;
-  height: 100%;
-}
-.titlebar__btn {
-  width: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-}
-.titlebar__btn:hover {
-  background: var(--hover);
-  color: var(--text-1);
-}
-.titlebar__btn--close:hover {
-  background: var(--danger);
-  color: #fff;
-}
-.titlebar__glyph {
-  width: 14px;
-  height: 14px;
-  display: block;
-}
-.titlebar__glyph--restore {
-  display: none;
-}
-.titlebar__btn.is-maximized .titlebar__glyph {
-  display: none;
-}
-.titlebar__btn.is-maximized .titlebar__glyph--restore {
-  display: block;
+.titlebar__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-3); }
+.titlebar__runtime--ok .titlebar__dot { background: #299767; }
+.titlebar__runtime--off .titlebar__dot { background: #b4803c; }
+.titlebar__controls { display: flex; height: 100%; }
+.titlebar__btn { width: 46px; border: 0; display: grid; place-items: center; color: inherit; background: transparent; }
+.titlebar__btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.25; }
+.titlebar__btn:hover, .titlebar__runtime:hover { background: var(--hover); color: var(--text-1); }
+.titlebar__btn:active { background: var(--line); }
+.titlebar__btn--close:hover { background: #c42b1c; color: white; }
+@media (max-width: 490px) {
+  .titlebar__runtime { font-size: 0; gap: 0; margin-right: 0; }
+  .titlebar__drag { padding-left: 10px; }
+  .titlebar__btn { width: 36px; }
 }
 </style>
 
@@ -150,13 +66,14 @@ export default class TitleBar {
   static __vmzHostBox = "contents";
   public maximized = false;
   public runtimeState = "checking";
-  public runtimeLabel = "Runtime…";
+  public runtimeLabel = "Connecting";
   public runtimeDetail = "";
   public pollTimer: any = null;
   public detachResize: (() => void) | null = null;
   public detachTrack: (() => void) | null = null;
   public dragging = false;
   public dragFrame = 0;
+  public anchor: MouseEvent | null = null;
   public dragX = 0;
   public dragY = 0;
 
@@ -171,32 +88,55 @@ export default class TitleBar {
     if (typeof window.requestAnimationFrame === "function") {
       window.requestAnimationFrame(() => window.requestAnimationFrame(report));
     }
-    const onResize = () => report();
+    const onResize = () => {
+      report();
+      void this.syncState();
+    };
+    void this.syncState();
     window.addEventListener("resize", onResize);
     this.detachResize = () => window.removeEventListener("resize", onResize);
-    // Window moves are driven by the page gesture, so it also has to report the
-    // pointer after it leaves the title bar (or the window).
-    const onMove = (event: MouseEvent) => {
-      if (!this.dragging) return;
-      // A hover (no button down) must never move the window: the gesture is over.
-      if ((event.buttons & 1) === 0) {
-        this.finishDrag();
-        return;
+    const end = () => {
+      this.anchor = null;
+      if (this.dragging) this.finishDrag();
+    };
+    const move = (event: MouseEvent) => {
+      if (!this.anchor) return;
+      if (!(event.buttons & 1)) return end();
+      if (!this.dragging) {
+        if (Math.hypot(event.screenX - this.anchor.screenX, event.screenY - this.anchor.screenY) < 4) return;
+        if (event.isTrusted) {
+          this.anchor = null;
+          void windowCommand("nativeDrag").catch(() => undefined);
+          return;
+        }
+        this.startDrag(this.anchor);
       }
       this.queueTrack(event.screenX, event.screenY);
     };
-    const onUp = () => {
-      if (!this.dragging) return;
-      this.finishDrag();
-    };
-    window.addEventListener("mousemove", onMove);
-    window.addEventListener("mouseup", onUp);
-    window.addEventListener("blur", onUp);
+    window.addEventListener("mousemove", move, true);
+    window.addEventListener("mouseup", end, true);
+    window.addEventListener("blur", end);
     this.detachTrack = () => {
-      window.removeEventListener("mousemove", onMove);
-      window.removeEventListener("mouseup", onUp);
-      window.removeEventListener("blur", onUp);
+      end();
+      window.removeEventListener("mousemove", move, true);
+      window.removeEventListener("mouseup", end, true);
+      window.removeEventListener("blur", end);
     };
+  }
+
+  quickOpen() { window.dispatchEvent(new Event("mj:quick-open")); }
+
+  armDrag(event: MouseEvent) {
+    if (event.button === 0) this.anchor = event;
+  }
+
+  async syncState() {
+    try {
+      this.maximized = (await windowCommand("isMaximized")) === true;
+      document.querySelector(".app-frame")?.setAttribute("data-maximized", String(this.maximized));
+    } catch {
+      // Static previews have no window host.
+    }
   }
 
   onDestroy() {
@@ -215,17 +155,17 @@ export default class TitleBar {
   }
 
   reportDragRegions() {
-    const bar = document.querySelector(".titlebar");
+    const bar = document.querySelector(".titlebar__drag");
     if (!bar) return;
     const box = bar.getBoundingClientRect();
     // A hidden host window lays out at 0x0; reporting that would pin the drag
     // strip to an empty rect, so wait for the visible layout instead.
     if (box.width < 1 || box.height < 1) return;
-    const controls = document.querySelector(".titlebar__controls");
-    const reserved = controls ? controls.getBoundingClientRect().width : 132;
-    windowDragRegions([
-      { x: box.left, y: box.top, width: Math.max(0, box.width - reserved), height: box.height },
-    ]).catch(() => undefined);
+    const regions = Array.from(document.querySelectorAll(".titlebar__drag")).map((el) => {
+      const rect = el.getBoundingClientRect();
+      return { x: Math.ceil(rect.left), y: Math.ceil(rect.top), width: Math.floor(rect.width), height: Math.floor(rect.height) };
+    });
+    windowDragRegions(regions).catch(() => undefined);
   }
 
   /** The host has no caption of its own; anchor the page gesture on the title bar. */
@@ -281,7 +221,7 @@ export default class TitleBar {
   async probeRuntime() {
     const health = await runtimeHealth();
     this.runtimeState = health.ok ? "ok" : "off";
-    this.runtimeLabel = health.ok ? "Runtime connected" : "Runtime offline";
+    this.runtimeLabel = health.ok ? "Connected" : "Offline";
     this.runtimeDetail = health.base
       ? "base=" + health.base + " status=" + String(health.status) + " " + health.detail
       : health.detail;
@@ -294,7 +234,7 @@ export default class TitleBar {
   toggleMaximize() {
     windowCommand("toggleMaximize")
       .then(() => {
-        this.maximized = !this.maximized;
+        void this.syncState();
       })
       .catch(() => undefined);
   }

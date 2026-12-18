@@ -1,6 +1,6 @@
 <template>
   <div class="pane">
-    <aside class="meet__list">
+    <aside class="meet__list explorer-panel">
       <div class="meet__list_head">
         <b>Meetings</b>
         <button type="button" class="meet__list_new" @click="createMeeting">＋ New</button>
@@ -34,7 +34,7 @@
       <h4>Related calendar event</h4>
       <p class="meet__detail_line">Calendar events link by title when both exist.</p>
     </section>
-    <aside v-if="activeMeeting" class="meet__minutes">
+    <aside v-if="activeMeeting" class="meet__minutes inspector-panel">
       <div class="meet__minutes_head">
         <b>Minutes</b>
         <button type="button" :disabled="busy" @click="saveMinutes">Save</button>

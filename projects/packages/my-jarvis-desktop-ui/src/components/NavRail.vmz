@@ -6,23 +6,26 @@
         :key="m.id"
         type="button"
         :class="itemClass(m.id)"
-        :title="m.label"
+        :title="m.label" :aria-label="m.label" :aria-pressed="m.id === active"
         @click="select(m.id)"
       >
         <Icon :name="m.icon" size="lg" />
-        <span v-if="m.dot" class="rail__dot"></span>
+
       </button>
     </div>
-    <div class="rail__spacer"></div>
-    <button v-if="showAdmin" type="button" class="rail__item" title="Admin" @click="select('admin')">
+
+    <div class="rail__bottom">
+    <button type="button" class="rail__account" :title="account.name" @click="toggleMenu">
+      <span :class="'avatar avatar--' + account.tone">{{ account.initials }}</span>
+
+    </button>
+      <button v-if="showAdmin" type="button" :class="itemClass('admin')" title="Admin" @click="select('admin')">
       <Icon name="action.sidebar" size="lg" />
     </button>
-    <button type="button" class="rail__item" title="Settings" @click="select('settings')">
+      <button type="button" :class="itemClass('settings')" title="Settings" @click="select('settings')">
       <Icon name="action.settings" size="lg" />
     </button>
-    <button type="button" class="rail__account" :title="account.name" @click="toggleMenu">
-      <span :class="'avatar avatar--lg avatar--' + account.tone">{{ account.initials }}</span>
-    </button>
+    </div>
     <AccountMenu
       v-if="menuOpen"
       :accounts="accounts"
@@ -35,84 +38,21 @@
 
 <style>
 .rail {
-  position: relative;
-  flex: none;
-  width: 60px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: 12px 0 10px;
-  gap: 4px;
-  border-right: 1px solid var(--line);
-  background: var(--rail-bg, rgba(255, 255, 255, 0.72));
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  position: relative; z-index: 9; flex: 0 0 54px; display: flex; flex-direction: column;
+  background: var(--shell-bg); border-right: 1px solid var(--line); user-select: none;
 }
-.rail__group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+.rail__group, .rail__bottom { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0; }
+.rail__group { min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.rail__bottom { margin-top: auto; }
+.rail__item, .rail__account {
+  flex: none; width: 42px; height: 42px; border-radius: 10px; display: grid; place-items: center;
+  cursor: pointer; background: none; border: none; color: var(--text-2); padding: 0;
 }
-.rail__item {
-  position: relative;
-  width: 40px;
-  height: 40px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 11px;
-  background: transparent;
-  color: var(--text-2);
-  cursor: pointer;
-  transition: background 120ms ease, color 120ms ease;
-}
-.rail__item:hover {
-  background: var(--hover);
-  color: var(--text-1);
-}
-.rail__item--on {
-  background: var(--accent);
-  color: #fff;
-  box-shadow: 0 4px 12px rgba(10, 132, 255, 0.28);
-}
-.rail__item--on:hover {
-  background: var(--accent);
-  color: #fff;
-}
-.rail__item--off {
-  color: var(--text-3);
-}
-.rail__dot {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: var(--danger);
-  border: 1.5px solid #fff;
-}
-.rail__spacer {
-  flex: 1;
-}
-.rail__account {
-  width: 38px;
-  height: 38px;
-  margin-top: 4px;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  cursor: pointer;
-}
-.rail__account:hover {
-  outline: 2px solid var(--accent-soft);
-}
+.rail__item svg { width: 22px; height: 22px; }
+.rail__item:hover, .rail__account:hover { background: var(--hover); color: var(--text-1); }
+.rail__item--on { color: var(--accent-ink); background: var(--accent-soft); position: relative; }
+.rail__item--on::before { content: ""; position: absolute; left: -6px; width: 3px; height: 24px; background: var(--accent); border-radius: 0 3px 3px 0; }
+.rail__account .avatar { background: #4f657b; color: #fff; }
 </style>
 
 <script client>

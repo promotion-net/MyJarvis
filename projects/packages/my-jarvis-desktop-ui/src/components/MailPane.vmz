@@ -1,6 +1,6 @@
 <template>
   <div class="pane">
-    <aside class="mail__folders">
+    <aside class="mail__folders explorer-panel">
       <div class="mail__folders_head">
         <b>Mail</b>
         <button class="mail__folders_new" type="button" @click="compose">＋ New</button>
@@ -15,12 +15,12 @@
         <span>{{ f.label }}</span>
         <span v-if="f.unread > 0" class="mail__folders_badge">{{ f.unread }}</span>
       </button>
-      <p class="mail__folders_note">Mail account connect needs `jarvis:mail` (gap). Inbox shown is local preview.</p>
+      <p class="mail__folders_note">Preview inbox · No mail account connected.</p>
     </aside>
     <section class="mail__list">
       <header class="mail__list_head">
         <b>{{ folderLabel }}</b>
-        <span class="mail__list_count">{{ visible.length }} items</span>
+        <span class="mail__list_count">{{ visible.length + ' items' }}</span>
       </header>
       <div class="mail__list_scroll">
         <button

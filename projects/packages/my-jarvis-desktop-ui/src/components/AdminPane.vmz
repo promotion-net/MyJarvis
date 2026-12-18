@@ -1,6 +1,6 @@
 <template>
   <div class="pane">
-    <aside class="admin__tree">
+    <aside class="admin__tree explorer-panel">
       <div class="admin__tree_head"><b>Admin</b></div>
       <button
         v-for="s in sections"

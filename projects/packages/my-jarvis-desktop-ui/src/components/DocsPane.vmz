@@ -1,6 +1,6 @@
 <template>
   <div class="pane">
-    <aside class="docs__tree">
+    <aside class="docs__tree explorer-panel">
       <div class="docs__tree_head">
         <b>Docs</b>
         <button class="docs__tree_new" type="button" @click="createDoc">＋ New</button>
@@ -20,11 +20,11 @@
       </template>
       <p v-if="loading" class="docs__tree_note">Loading documents…</p>
       <p v-else-if="error" class="docs__tree_note docs__tree_note--error">{{ error }}</p>
-      <p v-else-if="docs.length === 0" class="docs__tree_note">No documents yet. Create one to start editing.</p>
-      <p v-else class="docs__tree_note">Documents persist in the local `.yydx` database of this app.</p>
+      <p v-else-if="docs.length === 0" class="docs__tree_note">Your documents will appear here.</p>
+      <p v-else class="docs__tree_note">Saved on this device.</p>
     </aside>
     <section class="docs__editor">
-      <header class="docs__editor_head">
+      <header v-if="activeDoc" class="docs__editor_head">
         <input
           class="docs__editor_title"
           type="text"
@@ -37,8 +37,13 @@
           <button type="button" :class="modeClass('preview')" @click="mode = 'preview'">Preview</button>
         </div>
       </header>
+      <div v-if="!activeDoc && !loading" class="docs__start">
+        <Icon name="file.document" size="lg" />
+        <b>{{ docs.length ? 'Open a document' : 'No documents yet' }}</b>
+        <button type="button" @click="createDoc">Create a document</button>
+      </div>
       <textarea
-        v-if="mode === 'edit'"
+        v-else-if="mode === 'edit'"
         class="docs__editor_area"
         :value="activeDoc ? activeDoc.body : ''"
         :disabled="!activeDoc"
@@ -47,7 +52,7 @@
       <div v-else class="docs__editor_preview">
         <p v-for="(line, i) in previewLines" :key="i" :class="previewClass(line)">{{ plainLine(line) }}</p>
       </div>
-      <footer class="docs__editor_foot">
+      <footer v-if="activeDoc" class="docs__editor_foot">
         <button type="button" :disabled="!activeDoc || working" @click="saveDoc">Save</button>
         <button type="button" :disabled="!activeDoc || working" @click="continueDoc">
           {{ working ? "Assistant…" : "Continue with assistant" }}
@@ -56,7 +61,7 @@
         <span v-if="status" class="docs__editor_status">{{ status }}</span>
       </footer>
     </section>
-    <aside v-if="activeDoc" class="docs__versions">
+    <aside v-if="activeDoc" class="docs__versions inspector-panel">
       <b>Versions</b>
       <button
         v-for="v in activeDoc.versions"
@@ -75,6 +80,8 @@
 </template>
 
 <style>
+.docs__start { margin: auto; display: grid; justify-items: center; gap: 12px; color: var(--text-2); font-size: 15px; }
+.docs__start button { background: var(--accent-soft); color: var(--accent-ink); border-radius: 7px; border: none; padding: 8px 14px; cursor: pointer; }
 .pane {
   flex: 1 1 auto;
   min-width: 0;

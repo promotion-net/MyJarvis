@@ -1,6 +1,6 @@
 <template>
   <div class="pane">
-    <aside class="cal__side">
+    <aside class="cal__side explorer-panel">
       <div class="cal__side_head"><b>Calendar</b></div>
       <label v-for="c in calendars" :key="c.id" class="cal__side_row">
         <input type="checkbox" :checked="c.on" @change="toggleCalendar(c.id)" />
@@ -20,7 +20,7 @@
         </label>
         <p v-if="tasks.length === 0" class="cal__task_empty">Nothing due.</p>
       </div>
-      <p class="cal__side_note">{{ error ? error : "Events persist in this app's local `.yydx` database." }}</p>
+      <p class="cal__side_note">{{ error ? error : "Events are saved on this device." }}</p>
     </aside>
     <section class="cal__week">
       <header class="cal__week_head">
@@ -67,7 +67,7 @@
         </div>
       </div>
     </section>
-    <aside v-if="activeEvent" class="cal__detail">
+    <aside v-if="activeEvent" class="cal__detail inspector-panel">
       <b>{{ activeEvent.title }}</b>
       <p class="cal__detail_time">{{ days[activeEvent.day] }} · {{ activeEvent.start }}–{{ activeEvent.end }}</p>
       <p class="cal__detail_line">Where: {{ activeEvent.where }}</p>

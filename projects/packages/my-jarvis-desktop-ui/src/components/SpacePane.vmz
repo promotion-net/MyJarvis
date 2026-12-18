@@ -1,6 +1,6 @@
 <template>
   <div class="pane">
-    <aside class="space__side">
+    <aside class="space__side explorer-panel">
       <div class="space__side_head"><b>Spaces</b></div>
       <button
         v-for="s in spaces"
@@ -12,7 +12,7 @@
         <span>{{ s.name }}</span>
         <i>{{ s.kind }}</i>
       </button>
-      <p class="space__side_note">Runtime asset hosting exists; the public `jarvis:space` contract is pending. Listing is local preview.</p>
+      <p class="space__side_note">Preview only · Storage is not connected.</p>
     </aside>
     <section class="space__grid">
       <header class="space__grid_head">
@@ -43,7 +43,7 @@
         <p v-if="visibleObjects.length === 0" class="space__grid_empty">No {{ kind }} objects in this space.</p>
       </div>
     </section>
-    <aside v-if="activeObject && activeSpace" class="space__detail">
+    <aside v-if="activeObject && activeSpace" class="space__detail inspector-panel">
       <b>{{ activeObject.name }}</b>
       <p class="space__detail_kind">{{ activeObject.kind }} · {{ activeSpace.name }}</p>
       <p class="space__detail_line">{{ activeObject.detail }}</p>

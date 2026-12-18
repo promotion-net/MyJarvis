@@ -1,6 +1,6 @@
 <template>
   <div class="agents">
-    <aside class="agents__list">
+    <aside class="agents__list explorer-panel">
       <div class="agents__head">
         <span class="agents__title">Agents</span>
         <button class="agents__add" type="button" title="New agent" @click="newAgent">
@@ -80,7 +80,7 @@
       </div>
     </section>
 
-    <aside class="agents__side">
+    <aside class="agents__side inspector-panel">
       <div class="agents__side-head"><b>Audit</b></div>
       <div class="agents__side-body">
         <div class="agents__stat"><span>Model calls (24h)</span><b>{{ active().calls24h }}</b></div>

@@ -1,25 +1,21 @@
 <template>
   <div class="pane">
-    <ConversationList
-      :conversations="conversations"
-      :active-id="activeConversation"
-      :loading="loading"
-      :error="error"
-      :on-select="onSelect"
-      :on-search="onSearch"
-      :on-create="onCreate"
-    />
     <ChatView
       :messages="messages"
+      :conversation-id="activeConversation"
+      :assistant="assistant"
+      :loading="loading"
       :title="title"
       :subtitle="subtitle"
-      :initials="initials"
       :sending="sending"
       :on-send="onSend"
-      :on-toggle-detail="onToggleDetail"
+      :draft="draft" :on-draft-change="onDraft"
     />
     <DetailPanel
       v-if="detailOpen"
+      :title="title"
+      :subtitle="subtitle"
+      :messages="messages"
       :on-close="onCloseDetail"
     />
   </div>
@@ -27,6 +23,7 @@
 
 <style>
 .pane {
+  position: relative;
   flex: 1 1 auto;
   min-width: 0;
   display: flex;
@@ -36,21 +33,17 @@
 <script client>
 export default class AssistantPane {
   static __vmzHostBox = "contents";
-  public conversations: unknown[] = [];
   public messages: unknown[] = [];
   public activeConversation = "";
   public title = "Chief";
   public subtitle = "";
-  public initials = "C";
   public sending = false;
   public loading = false;
-  public error = "";
-  public detailOpen = true;
-  public onSelect: ((id: string) => void) | null = null;
-  public onSearch: ((query: string) => void) | null = null;
-  public onCreate: (() => void) | null = null;
+  public detailOpen = false;
+  public assistant = false;
   public onSend: ((text: string) => void) | null = null;
-  public onToggleDetail: (() => void) | null = null;
+  public draft = "";
+  public onDraft: ((text: string) => void) | null = null;
   public onCloseDetail: (() => void) | null = null;
 }
 </script>

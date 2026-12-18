@@ -1,50 +1,64 @@
 <template>
   <div class="shell">
-    <NavRail
-      :modules="modules"
-      :accounts="accounts"
-      :active="activeId"
-      :account="currentAccount"
-      :account-id="currentAccount.id"
-      :show-admin="isAdmin"
-      :on-select="selectModule"
-      :on-pick-account="pickAccount"
-    />
-    <AssistantPane
-      v-if="isMessages"
-      :conversations="visibleConversations"
-      :messages="messages"
-      :active-conversation="activeConversation"
-      :title="chatTitle"
-      :subtitle="chatSubtitle"
-      :initials="chatInitials"
-      :sending="sending"
-      :loading="loadingConversations"
-      :error="chatError"
-      :on-select="pickConversation"
-      :on-search="onSearch"
-      :on-create="createConversation"
-      :on-send="sendChat"
-      :on-toggle-detail="toggleDetail"
-      :on-close-detail="closeDetail"
-    />
-    <MailPane v-if="isMail" />
-    <DocsPane v-if="isDocs" />
-    <SpacePane v-if="isSpace" />
-    <AgentSettings v-if="isAgents" :on-open-messages="showMessages" />
-    <CalendarPane v-if="isCalendar" :on-open-meeting="showMeetings" />
-    <MeetingsPane v-if="isMeetings" />
-    <ContactsPane v-if="isContacts" />
-    <DevConsole v-if="isDev" />
-    <AdminPane v-if="isAdminView" :on-open-dev="showDev" />
-    <SettingsPane v-if="isSettings" :scenario="scenario" :on-scenario="applyScenario" />
-    <EmptyState
-      v-if="isEmpty"
-      :title="emptyTitle"
-      :icon="emptyIcon"
-      :note="emptyNote"
-      :capability="emptyCapability"
-    />
+    <NavRail :modules="modules" :accounts="accounts" :active="view" :account="currentAccount"
+      :account-id="currentAccount.id" :show-admin="isAdmin" :on-select="selectModule" :on-pick-account="pickAccount" />
+    <main class="workbench" :data-collapsed="compact ? 'yes' : 'no'" :data-view="view" :data-inspector="detailOpen ? 'yes' : 'no'">
+      <header class="strip">
+        <div v-if="hasExplorer" class="strip__explorer">
+          <button class="strip__tool" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar" @click="toggleSidebar"><Icon name="action.sidebar" size="md" /></button>
+          <span>{{ isMessages ? 'Messages' : 'Explorer' }}</span>
+          <button v-if="isMessages && !compact" class="strip__tool strip__new" title="New conversation" aria-label="New conversation" @click="createConversation">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 4v16M4 12h16"/></svg>
+          </button>
+        </div>
+        <div class="strip__tabs" role="tablist" aria-label="Open editors">
+          <div v-for="tab in tabs" :key="tab.key" :class="tab.key === activeKey ? 'editor-tab selected' : 'editor-tab'">
+            <button role="tab" :aria-selected="tab.key === activeKey" :title="tab.title" @click="activate(tab.key)">
+              <Icon :name="tab.icon" size="sm" /><span>{{ tab.title }}</span>
+            </button>
+            <button class="editor-tab__close" :aria-label="'Close ' + tab.title" @click="closeTab(tab.key)"><Icon name="action.close" size="sm" /></button>
+          </div>
+        </div>
+        <button v-if="hasInspector" class="strip__tool" title="Toggle details (Ctrl+Shift+B)" aria-label="Toggle details" :aria-pressed="detailOpen" @click="toggleDetail">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M15 4v16"/></svg>
+        </button>
+        <button v-if="!isMessages && chiefId" class="strip__tool" title="Chat with Chief" aria-label="Chat with Chief" :aria-pressed="sideChat" @click="toggleChief"><Icon name="feature.assistant" size="md" /></button>
+      </header>
+      <div class="workbody" @click="onBodyClick">
+        <div v-if="hasExplorer && !compact" class="sash" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" @mousedown="resizeSidebar" @dblclick="resetWidth"></div>
+        <div v-if="isMessages" class="surface">
+          <ConversationList :conversations="visibleConversations" :active-id="activeConversation" :loading="loadingConversations"
+            :error="chatError" :query="searchQuery" :on-search="onSearch" :on-retry="refreshConversations" :on-select="openConversation" />
+        </div>
+        <div v-if="visited.includes('mail')" :class="view === 'mail' ? 'surface' : 'inactive'"><MailPane /></div>
+        <div v-if="visited.includes('docs')" :class="view === 'docs' ? 'surface' : 'inactive'"><DocsPane /></div>
+        <div v-if="visited.includes('space')" :class="view === 'space' ? 'surface' : 'inactive'"><SpacePane /></div>
+        <div v-if="visited.includes('agents')" :class="view === 'agents' ? 'surface' : 'inactive'"><AgentSettings :on-open-messages="showMessages" /></div>
+        <div v-if="visited.includes('calendar')" :class="view === 'calendar' ? 'surface' : 'inactive'"><CalendarPane :on-open-meeting="showMeetings" /></div>
+        <div v-if="visited.includes('meetings')" :class="view === 'meetings' ? 'surface' : 'inactive'"><MeetingsPane /></div>
+        <div v-if="visited.includes('contacts')" :class="view === 'contacts' ? 'surface' : 'inactive'"><ContactsPane /></div>
+        <div v-if="visited.includes('dev')" :class="view === 'dev' ? 'surface' : 'inactive'"><DevConsole /></div>
+        <div v-if="visited.includes('admin')" :class="view === 'admin' ? 'surface' : 'inactive'"><AdminPane :on-open-dev="showDev" /></div>
+        <div v-if="visited.includes('settings')" :class="view === 'settings' ? 'surface' : 'inactive'"><SettingsPane :scenario="scenario" :on-scenario="applyScenario" /></div>
+        <div v-if="!view" class="blank"><button @click="showQuick"><Icon name="action.search" size="md" /> Quick Open · Ctrl K</button></div>
+        <div v-if="isMessages || sideChat" :class="isMessages ? 'primary-chat' : 'side-chat'">
+          <AssistantPane :messages="messages" :active-conversation="activeConversation" :title="chatTitle" :subtitle="chatSubtitle"
+            :sending="sending" :loading="loadingConversations" :draft="draft" :on-draft="updateDraft" :on-send="sendChat"
+            :detail-open="isMessages && detailOpen" :assistant="isAssistant" :on-close-detail="closeDetail" />
+          <div v-if="sideChat && chatError" class="side-chat__error" :title="chatError">Could not sync this conversation.</div>
+          <button v-if="sideChat" class="side-chat__close strip__tool" title="Close assistant" @click="toggleChief"><Icon name="action.close" size="md" /></button>
+        </div>
+      </div>
+    </main>
+    <div v-if="quick" class="quick-backdrop" @click="dismissQuick">
+      <div class="quick" role="dialog" aria-label="Quick Open">
+        <input class="quick__input" placeholder="Find a module or conversation" aria-label="Quick Open" @input="filterQuick" @keydown="quickKey" />
+        <button v-for="item in results" :key="item.key" class="quick__hit" :data-selected="item.key === highlighted ? 'yes' : 'no'" @click="chooseResult(item.key)">
+          <Icon :name="item.icon" size="md" /><span>{{ item.title }}</span><small>{{ item.group }}</small>
+        </button>
+        <p v-if="!results.length">No matches</p>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -65,19 +79,77 @@ body,
   color: var(--text-1);
   font-family: var(--font);
   font-size: 13px;
-  background: var(--shell-bg, #eef1f5);
+  background: transparent;
 }
-/* Narrow windows drop the context panel first, matching the layout contract. */
-.shell .detail {
-  min-width: 236px;
+.workbench { --explorer: 252px; display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.strip, .strip__explorer, .strip__tabs, .editor-tab, .editor-tab button { display: flex; align-items: center; min-width: 0; }
+.strip { height: 39px; flex: none; background: var(--glass); border-bottom: 1px solid var(--line); padding-right: 6px; }
+.strip__explorer { width: var(--explorer); flex: none; height: 100%; gap: 7px; padding-left: 7px; border-right: 1px solid var(--line); font-weight: 600; }
+.strip__new { margin: 0 8px 0 auto; }
+.strip__tabs { flex: 1; height: 100%; overflow-x: auto; scrollbar-width: none; }
+.strip button, .strip__tool, .blank button, .quick button { border: none; cursor: pointer; background: transparent; color: inherit; font: inherit; }
+.strip__tool, .editor-tab .editor-tab__close { display: grid; place-items: center; padding: 0; width: 28px; height: 28px; flex: none; border-radius: 5px; color: var(--text-2); }
+.strip__tool:hover, .editor-tab:hover, .editor-tab__close:hover, .quick__hit:hover { background: var(--hover); }
+.strip__tool[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
+.editor-tab { flex: none; height: 100%; padding-right: 7px; border-right: 1px solid var(--line); color: var(--text-2); }
+.editor-tab.selected { background: var(--panel); box-shadow: inset 0 2px var(--accent); color: var(--text-1); }
+.editor-tab button[role=tab] { height: 100%; gap: 8px; padding: 0 12px; }
+.editor-tab span, .quick__hit span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.editor-tab span { max-width: 175px; }
+.editor-tab .editor-tab__close { width: 20px; height: 20px; }
+.editor-tab:not(.selected,:hover,:focus-within) .editor-tab__close { opacity: 0; }
+.workbody, .surface, .primary-chat, .side-chat { display: flex; position: relative; min-width: 0; min-height: 0; flex: 1; overflow: hidden; }
+.workbody { background: var(--panel); }
+.inactive { display: none; }
+.workbench[data-view="messages"] .surface { flex: none; }
+.surface .explorer-panel {
+  width: var(--explorer); flex: 0 0 var(--explorer); min-width: 0; overflow-y: auto; background: var(--glass); border-right: 1px solid var(--line);
 }
-.shell .chat {
-  min-width: 280px;
-}
-@media (max-width: 1000px) {
-  .shell .detail {
-    display: none;
+.workbench[data-collapsed="yes"] .surface .explorer-panel,
+.workbench[data-collapsed="yes"] .strip__explorer span { display: none; }
+.workbench[data-collapsed="yes"] .strip__explorer { width: 42px; }
+.sash { position: absolute; z-index: 5; inset: 0 auto 0 calc(var(--explorer) - 3px); width: 6px; cursor: col-resize; }
+.sash:hover, .sash:active { background: var(--accent); opacity: .55; }
+.workbench[data-inspector="no"] .surface .inspector-panel { display: none; }
+.side-chat { flex: 0 0 clamp(300px, 29vw, 440px); border-left: 1px solid var(--line); background: var(--panel); }
+.side-chat__error { position: absolute; top: 52px; padding: 8px; color: var(--danger); }
+.side-chat__close { position: absolute; right: 10px; top: 12px; }
+.side-chat .chat__starters, .side-chat .chat__hint { display: none; }
+.side-chat .chat__greeting { flex-direction: column; margin: auto; }
+.side-chat .chat--welcome .chat__stage { flex: 1; padding: 0; margin: 0 auto 16px; display: flex; flex-direction: column; }
+.side-chat .chat__welcome { margin: auto; }
+.side-chat .chat__composer { border-radius: 14px; padding: 12px; }
+.side-chat .chat__input { font-size: 14px; }
+.side-chat .chat__emblem { width: 42px; height: 42px; }
+.side-chat .chat__greeting h1 { font-size: 21px; }
+.side-chat .chat__stage { width: calc(100% - 28px); }
+.side-chat .chat__actions { justify-content: flex-end; }
+.side-chat .bubble { max-width: 92%; }
+.blank { margin: auto; color: var(--text-2); }
+.quick-backdrop { position: absolute; inset: 36px 0 0; z-index: 40; background: rgba(25,28,35,.09); }
+.quick { margin: 6px auto; width: min(520px, 92vw); max-height: 65vh; overflow: auto; border: 1px solid var(--line); border-radius: 12px; padding: 6px; background: var(--panel); box-shadow: var(--shadow); }
+.quick__input { width: 100%; border: 1px solid var(--accent); border-radius: 7px; color: inherit; background: var(--field); font: 14px var(--font); padding: 10px; margin-bottom: 5px; outline: none; }
+.quick__hit { width: 100%; display: flex; align-items: center; gap: 10px; height: 34px; border-radius: 6px; }
+.quick__hit small { margin-left: auto; color: var(--text-3); }
+.quick .quick__hit[data-selected="yes"] { background: var(--accent-soft); color: var(--accent-ink); }
+@media (max-width: 1110px) {
+  .workbody .side-chat, .workbody .detail, .workbody .inspector-panel, .workbody .mail__compose {
+    position: absolute; inset: 0 0 0 auto; z-index: 7; box-shadow: var(--shadow); background: var(--panel); max-width: 100%; overflow-y: auto;
   }
+  .side-chat { width: min(380px,100%); }
+}
+@media (max-width: 760px) {
+  .workbench[data-view="messages"] .surface, .surface :is(.mail__folders,.docs__tree,.space__side,.agents__list,.cal__side,.meet__list,.contacts__index,.dev__list,.admin__tree) {
+    position: absolute; inset: 0 auto 0 0; z-index: 4; background: var(--panel); box-shadow: var(--shadow);
+  }
+  .strip .strip__explorer { width: 42px; }
+  .strip .strip__explorer { overflow: hidden; }
+  .strip__explorer span { display: none; }
+  .strip .strip__new { display: none; }
+  .workbench[data-view="messages"][data-collapsed="no"] .strip__explorer { width: 74px; }
+  .workbench[data-view="messages"] .strip .strip__new { display: grid; margin: 0; }
+  .shell .chat__starters { display: none; }
+  .shell .chat__greeting { flex-direction: column; }
 }
 .avatar {
   flex: none;
@@ -136,13 +208,35 @@ import {
   firstAccount,
   loadShellNav,
   loadShellScenario,
-  moduleNote,
+  defaultModules,
   saveShellScenario,
 } from "../lib/shell.js";
 import type { ChatMessage, ConversationDef } from "../lib/shell.js";
 import { loadConversations, loadMessages } from "../lib/runtime.js";
 
-const VIEWS = ["messages", "mail", "docs", "space", "agents", "calendar", "meetings", "contacts", "dev", "admin", "settings"];
+interface Editor {
+  key: string;
+  view: string;
+  title: string;
+  icon: string;
+  group: string;
+  conversation?: string;
+}
+
+const catalog = [
+  ...defaultModules(),
+  { id: "settings", label: "Settings", icon: "action.settings" },
+  { id: "admin", label: "Admin", icon: "action.shield" },
+];
+
+function moduleEditor(id: string): Editor {
+  const item = catalog.find((m) => m.id === id)!;
+  return { key: id, view: id, title: item.label, icon: item.icon, group: "Module" };
+}
+
+function threadEditor(c: ConversationDef): Editor {
+  return { key: "chat:" + c.id, view: "messages", title: c.title, icon: c.kind === "assistant" ? "feature.assistant" : "nav.chat", group: "Conversation", conversation: c.id };
+}
 
 interface ContextAction {
   kind: string;
@@ -157,19 +251,31 @@ export default class IndexPage {
   accounts = defaultAccounts();
   conversations: ConversationDef[] = [];
   messages: ChatMessage[] = [];
-  activeId = "messages";
+  compact = false;
+  tabs: Editor[] = [moduleEditor("messages")];
+  visited: string[] = [];
+  activeKey = "messages";
+  hasExplorer = true;
+  hasInspector = true;
+  sideChat = false;
+  chiefId = "";
+  lastThread = "";
+  drafts: Record<string, string> = {};
+  draft = "";
+  pending: string[] = [];
+  quick = false;
+  cursor = 0;
+  highlighted = "";
+  results: Editor[] = [];
+  stopResize: (() => void) | null = null;
   activeConversation = "";
   currentAccount = firstAccount();
   view = "messages";
-  detailOpen = true;
+  detailOpen = false;
   sending = false;
   loadingConversations = false;
   chatError = "";
   isAdmin = firstAccount().role === "admin";
-  emptyTitle = "Messages";
-  emptyIcon = "nav.chat";
-  emptyNote = "";
-  emptyCapability = "jarvis:llm · complete";
   detachNav: (() => void) | null = null;
   detachCtx: (() => void) | null = null;
   searchQuery = "";
@@ -181,9 +287,9 @@ export default class IndexPage {
   // these after every write to `conversations`/`searchQuery`/`searchHits`/
   // `activeConversation` instead.
   visibleConversations: ConversationDef[] = [];
+  isAssistant = false;
   chatTitle = "Messages";
   chatSubtitle = "No conversation selected";
-  chatInitials = "C";
 
   /** Rebuilds every conversation-derived bound value from current state. */
   recomputeChat() {
@@ -197,16 +303,15 @@ export default class IndexPage {
       );
     }
     const conv = this.activeConversationDef;
+    this.isAssistant = conv?.kind === "assistant";
     if (!conv) {
       this.chatTitle = "Messages";
       this.chatSubtitle = "No conversation selected";
-      this.chatInitials = "C";
       return;
     }
-    const kind = conv.kind === "assistant" ? "Assistant · fast" : conv.kind === "group" ? "Group" : "Direct";
+    const kind = conv.kind === "assistant" ? "Personal assistant" : conv.kind === "group" ? "Group" : "Direct";
     this.chatTitle = conv.title;
     this.chatSubtitle = conv.unread > 0 ? kind + " · " + conv.unread + " unread" : kind;
-    this.chatInitials = conv.initials;
   }
 
   get activeConversationDef(): ConversationDef | null {
@@ -216,48 +321,59 @@ export default class IndexPage {
   get isMessages() {
     return this.view === "messages";
   }
-  get isMail() {
-    return this.view === "mail";
-  }
-  get isDocs() {
-    return this.view === "docs";
-  }
-  get isSpace() {
-    return this.view === "space";
-  }
-  get isAgents() {
-    return this.view === "agents";
-  }
-  get isCalendar() {
-    return this.view === "calendar";
-  }
-  get isMeetings() {
-    return this.view === "meetings";
-  }
-  get isContacts() {
-    return this.view === "contacts";
-  }
-  get isDev() {
-    return this.view === "dev";
-  }
-  get isAdminView() {
-    return this.view === "admin";
-  }
-  get isSettings() {
-    return this.view === "settings";
-  }
-  get isEmpty() {
-    return !VIEWS.includes(this.view);
-  }
-
   onMount() {
     if (typeof window === "undefined") return;
     // Bound closure: class methods are not auto-bound, and listeners need cleanup.
     const onNav = () => {
       this.modules = applyNav(this.scenario, loadShellNav());
     };
+    this.setWidth(Number(localStorage.getItem("mj.sidebar.width")) || 252);
+    this.compact = window.innerWidth <= 760 || localStorage.getItem("mj.sidebar.closed") === "yes";
+    const narrow = window.matchMedia("(max-width: 760px)");
+    const onWidth = () => {
+      this.compact = narrow.matches || localStorage.getItem("mj.sidebar.closed") === "yes";
+      if (narrow.matches) {
+        this.sideChat = false;
+        this.detailOpen = false;
+      }
+    };
+    narrow.addEventListener("change", onWidth);
+    const open = () => this.showQuick();
+    const onKey = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      if (key === "escape") {
+        if (this.quick) this.quick = false;
+        else if (this.sideChat) this.sideChat = false;
+        else if (this.detailOpen) this.closeDetail();
+        else if (window.innerWidth <= 760) this.compact = true;
+        return;
+      }
+      if (event.isComposing || !(event.ctrlKey || event.metaKey)) return;
+      if (key === "k") this.showQuick();
+      else if (this.quick) return;
+      else if (key === "b" && event.shiftKey && this.hasInspector) this.toggleDetail();
+      else if (key === "b" && this.hasExplorer) this.toggleSidebar();
+      else if (key === "w" && this.activeKey) this.closeTab(this.activeKey);
+      else if (key === "f" && this.isMessages) {
+        this.compact = false;
+        requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".list__input")?.select());
+      } else if (key === "tab" && this.tabs.length) {
+        const i = this.tabs.findIndex((t) => t.key === this.activeKey);
+        this.activate(this.tabs[(i + (event.shiftKey ? -1 : 1) + this.tabs.length) % this.tabs.length].key);
+      } else if (this.modules[Number(key) - 1]) this.selectModule(this.modules[Number(key) - 1].id);
+      else return;
+      event.preventDefault();
+    };
+    window.addEventListener("mj:quick-open", open);
     window.addEventListener("mj:navigation", onNav);
-    this.detachNav = () => window.removeEventListener("mj:navigation", onNav);
+    window.addEventListener("keydown", onKey);
+    this.detachNav = () => {
+      this.stopResize?.();
+      narrow.removeEventListener("change", onWidth);
+      window.removeEventListener("mj:quick-open", open);
+      window.removeEventListener("mj:navigation", onNav);
+      window.removeEventListener("keydown", onKey);
+    };
     const onCtx = (event: Event) => {
       void this.runContext((event as CustomEvent<ContextAction>).detail);
     };
@@ -287,6 +403,13 @@ export default class IndexPage {
   }
 
   /** Context-menu actions backed by the contract; others stay inert until they land. */
+  async refreshThread() {
+    const id = this.activeConversation;
+    if (!id) return;
+    const rows = await loadMessages(id);
+    if (this.activeConversation === id) this.messages = rows;
+  }
+
   async runContext(action: ContextAction) {
     if (!action) return;
     try {
@@ -296,10 +419,10 @@ export default class IndexPage {
         this.recomputeChat();
       } else if (action.kind === "message" && action.action === "recall") {
         await mj.im.recall({ messageId: action.id, actor: "me" });
-        if (this.activeConversation) this.messages = await loadMessages(this.activeConversation);
+        await this.refreshThread();
       } else if (action.kind === "message" && action.action === "react") {
         await mj.im.react({ messageId: action.id, emoji: "👍" });
-        if (this.activeConversation) this.messages = await loadMessages(this.activeConversation);
+        await this.refreshThread();
       } else if (action.kind === "message" && action.action === "quote") {
         window.dispatchEvent(new CustomEvent("mj:chat-quote", { detail: action.text ?? "" }));
       }
@@ -311,13 +434,16 @@ export default class IndexPage {
   /** `mj.im.search` feeds the conversation filter; empty query restores the full list. */
   async onSearch(query: string) {
     this.searchQuery = query;
+    this.chatError = "";
     this.searchHits = null;
     this.recomputeChat();
     if (!query.trim()) return;
     try {
       const rows = await mj.im.search({ query });
+      if (query !== this.searchQuery) return;
       this.searchHits = Array.from(new Set(rows.map((m: { conversationId: string }) => m.conversationId)));
     } catch (err) {
+      if (query !== this.searchQuery) return;
       this.chatError = "jarvis:im · search failed · " + String(err);
     }
     this.recomputeChat();
@@ -326,14 +452,15 @@ export default class IndexPage {
   /** Create-or-reuse a conversation by title (`mj.im.ensure`), then open it. */
   async createConversation() {
     const asked = typeof window.prompt === "function" ? window.prompt("New conversation title") : null;
-    const title = (asked ?? "").trim() || "New conversation";
+    if (!asked?.trim()) return;
+    const title = asked.trim();
     try {
       const conv = await mj.im.ensure({ title, kind: "direct" });
       this.searchQuery = "";
       this.searchHits = null;
       this.conversations = await loadConversations();
       this.recomputeChat();
-      if (conv && conv.id) await this.pickConversation(conv.id);
+      if (conv && conv.id) this.openConversation(conv.id);
     } catch (err) {
       this.chatError = "jarvis:im · ensure failed · " + String(err);
     }
@@ -345,8 +472,14 @@ export default class IndexPage {
     try {
       this.conversations = await loadConversations();
       this.recomputeChat();
+      this.chiefId = this.conversations.find((c) => c.kind === "assistant")?.id ?? "";
       const target = this.activeConversationDef ?? this.conversations[0];
-      if (target) await this.pickConversation(target.id);
+      if (target && this.activeKey === "messages") this.openConversation(target.id);
+      else if (target && this.tabs.some((t) => t.key === "messages")) {
+        this.lastThread = target.id;
+        this.tabs = this.tabs.map((t) => t.key === "messages" ? threadEditor(target) : t);
+      }
+      else if (target && (this.isMessages || this.sideChat)) await this.pickConversation(target.id);
     } catch (err) {
       this.chatError = "jarvis:im · conversations failed · " + String(err);
     } finally {
@@ -354,14 +487,29 @@ export default class IndexPage {
     }
   }
 
+  openConversation(id: string) {
+    const c = this.conversations.find((row) => row.id === id);
+    if (!c) return;
+    this.tabs = this.tabs.filter((t) => t.key !== "messages");
+    this.openEditor(threadEditor(c));
+    if (window.innerWidth <= 760) this.compact = true;
+  }
+
   async pickConversation(id: string) {
+    if (id !== this.activeConversation) this.messages = [];
     this.activeConversation = id;
+    this.draft = this.drafts[id] ?? "";
+    this.sending = this.pending.includes(id);
+    this.recomputeChat();
     this.chatError = "";
     try {
-      this.messages = await loadMessages(id);
+      const rows = await loadMessages(id);
+      if (id !== this.activeConversation) return;
+      this.messages = rows;
       await mj.im.read({ conversationId: id });
       this.conversations = this.conversations.map((c) => (c.id === id ? { ...c, unread: 0 } : c));
     } catch (err) {
+      if (id !== this.activeConversation) return;
       this.messages = [];
       this.chatError = "jarvis:im · messages failed · " + String(err);
     }
@@ -372,13 +520,15 @@ export default class IndexPage {
   async sendChat(text: string) {
     const conv = this.activeConversationDef;
     if (!conv || this.sending || !text.trim()) return;
+    this.pending = [...this.pending, conv.id];
     this.sending = true;
     this.chatError = "";
     try {
       await mj.im.send({ conversationId: conv.id, sender: "me", role: "user", text });
-      this.messages = await loadMessages(conv.id);
+      const history = await loadMessages(conv.id);
+      if (conv.id === this.activeConversation) this.messages = history;
       if (conv.kind === "assistant") {
-        const turns = this.messages
+        const turns = history
           .filter((m) => m.role !== "system")
           .map((m) => ({ role: m.role === "user" ? "user" : "assistant", content: m.text }));
         const reply = await mj.agent.turn({ messages: turns, profile: "fast" });
@@ -388,34 +538,152 @@ export default class IndexPage {
           role: "assistant",
           text: reply.message.content,
         });
-        this.messages = await loadMessages(conv.id);
+        const rows = await loadMessages(conv.id);
+        if (conv.id === this.activeConversation) this.messages = rows;
       }
       this.conversations = await loadConversations();
       this.recomputeChat();
     } catch (err) {
       this.chatError = "jarvis:im · send failed · " + String(err);
     } finally {
-      this.sending = false;
+      this.pending = this.pending.filter((id) => id !== conv.id);
+      this.sending = this.pending.includes(this.activeConversation);
     }
   }
 
-  selectModule(id: string) {
-    this.activeId = id;
-    this.view = id;
-    if (!VIEWS.includes(id)) {
-      const found = this.modules.find((m: { id: string }) => m.id === id);
-      if (found) {
-        this.emptyTitle = found.label;
-        this.emptyIcon = found.icon;
-        this.emptyCapability = found.capability;
-        this.emptyNote = moduleNote(id);
-        return;
-      }
-      this.emptyTitle = id;
-      this.emptyIcon = "action.sidebar";
-      this.emptyCapability = "jarvis:*";
-      this.emptyNote = "Not connected yet.";
+  onBodyClick(event: MouseEvent) {
+    const el = event.target as Element;
+    if (window.innerWidth <= 760 && el.closest(".explorer-panel button")) this.compact = true;
+    if (el.closest(".contacts__list button, .space__grid_grid button, .cal__week_grid button, .cal__week_day button")) {
+      this.sideChat = false;
+      this.detailOpen = true;
     }
+  }
+
+  updateDraft(value: string) {
+    this.draft = value;
+    this.drafts[this.activeConversation] = value;
+  }
+
+  selectModule(id: string) {
+    if (id === this.view && this.hasExplorer) return this.toggleSidebar();
+    if (id === "messages") {
+      const thread = this.conversations.find((c) => c.id === this.lastThread) ?? this.conversations[0];
+      if (thread) return this.openConversation(thread.id);
+    }
+    this.openEditor(moduleEditor(id));
+  }
+
+  openEditor(editor: Editor) {
+    if (editor.view === "admin" && !this.isAdmin) return;
+    if (!this.tabs.some((t) => t.key === editor.key)) this.tabs = [...this.tabs, editor];
+    this.activate(editor.key);
+  }
+
+  activate(key: string) {
+    const tab = this.tabs.find((t) => t.key === key);
+    if (!tab) return;
+    if (key === this.activeKey) return;
+    this.activeKey = key;
+    this.view = tab.view;
+    this.hasExplorer = tab.view !== "settings";
+    this.hasInspector = !["settings", "admin", "mail"].includes(tab.view);
+    this.detailOpen = false;
+    if (!this.visited.includes(tab.view)) this.visited = [...this.visited, tab.view];
+    if (tab.view === "messages") {
+      this.sideChat = false;
+      if (tab.conversation) {
+        this.lastThread = tab.conversation;
+        void this.pickConversation(tab.conversation);
+      }
+    }
+    requestAnimationFrame(() => document.querySelector(".editor-tab.selected")?.scrollIntoView({ block: "nearest", inline: "nearest" }));
+  }
+
+  closeTab(key: string) {
+    const index = this.tabs.findIndex((t) => t.key === key);
+    this.tabs = this.tabs.filter((t) => t.key !== key);
+    if (key !== this.activeKey) return;
+    if (this.tabs.length) return this.activate(this.tabs[Math.min(index, this.tabs.length - 1)].key);
+    this.activeKey = "";
+    this.view = "";
+    this.hasExplorer = false;
+    this.hasInspector = false;
+    this.sideChat = false;
+    this.detailOpen = false;
+  }
+
+  toggleChief() {
+    this.sideChat = !this.sideChat;
+    this.detailOpen = false;
+    if (this.sideChat) void this.pickConversation(this.chiefId);
+  }
+
+  showQuick() {
+    if (this.quick) { this.quick = false; return; }
+    this.quick = true;
+    this.filterQuick();
+    requestAnimationFrame(() => document.querySelector<HTMLInputElement>(".quick__input")?.focus());
+  }
+
+  dismissQuick(event: MouseEvent) {
+    if ((event.target as Element).classList.contains("quick-backdrop")) this.quick = false;
+  }
+
+  filterQuick(event?: Event) {
+    const needle = (event?.target as HTMLInputElement)?.value.trim().toLowerCase() ?? "";
+    const options = catalog.filter((m) => m.id !== "admin" || this.isAdmin).map((m) => moduleEditor(m.id));
+    this.results = [...options, ...this.conversations.map((c) => threadEditor(c))]
+      .filter((item) => item.title.toLowerCase().includes(needle)).slice(0, 60);
+    this.cursor = 0;
+    this.highlighted = this.results[0]?.key ?? "";
+  }
+
+  quickKey(event: KeyboardEvent) {
+    if (event.isComposing || !this.results.length) return;
+    if (event.key === "Enter") this.chooseResult(this.results[this.cursor].key);
+    else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      const count = this.results.length;
+      this.cursor = (this.cursor + (event.key === "ArrowDown" ? 1 : -1) + count) % count;
+      this.highlighted = this.results[this.cursor].key;
+      requestAnimationFrame(() => document.querySelector('.quick__hit[data-selected="yes"]')?.scrollIntoView({ block: "nearest" }));
+    } else return;
+    event.preventDefault();
+  }
+
+  chooseResult(key: string) {
+    this.quick = false;
+    if (key.startsWith("chat:")) this.openConversation(key.slice(5));
+    else if (this.view !== key) this.selectModule(key);
+  }
+
+  setWidth(value: number) {
+    const width = Math.min(360, Math.max(220, value));
+    document.querySelector<HTMLElement>(".workbench")?.style.setProperty("--explorer", width + "px");
+    return width;
+  }
+
+  resetWidth() {
+    localStorage.setItem("mj.sidebar.width", String(this.setWidth(252)));
+  }
+
+  resizeSidebar(event: MouseEvent) {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const start = document.querySelector(".workbench")!.getBoundingClientRect().left;
+    const move = (e: MouseEvent) => this.setWidth(e.clientX - start);
+    const end = () => {
+      const width = document.querySelector<HTMLElement>(".workbench")?.style.getPropertyValue("--explorer");
+      if (width) localStorage.setItem("mj.sidebar.width", String(parseInt(width)));
+      window.removeEventListener("mousemove", move);
+      window.removeEventListener("mouseup", end);
+      window.removeEventListener("blur", end);
+      this.stopResize = null;
+    };
+    this.stopResize = end;
+    window.addEventListener("mousemove", move);
+    window.addEventListener("mouseup", end);
+    window.addEventListener("blur", end);
   }
 
   applyScenario(id: string) {
@@ -436,7 +704,14 @@ export default class IndexPage {
     this.selectModule("dev");
   }
 
+  toggleSidebar() {
+    this.compact = !this.compact;
+    if (window.innerWidth <= 760) return;
+    localStorage.setItem("mj.sidebar.closed", this.compact ? "yes" : "no");
+  }
+
   toggleDetail() {
+    this.sideChat = false;
     this.detailOpen = !this.detailOpen;
   }
 
@@ -449,7 +724,10 @@ export default class IndexPage {
     if (!acc) return;
     this.currentAccount = acc;
     this.isAdmin = acc.role === "admin";
-    if (this.view === "admin" && !this.isAdmin) this.selectModule("messages");
+    if (!this.isAdmin) {
+      this.closeTab("admin");
+      this.visited = this.visited.filter((id) => id !== "admin");
+    }
   }
 }
 </script>

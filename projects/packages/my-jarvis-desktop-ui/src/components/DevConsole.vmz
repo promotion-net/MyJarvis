@@ -1,6 +1,6 @@
 <template>
   <div class="dev">
-    <aside class="dev__list">
+    <aside class="dev__list explorer-panel">
       <div class="dev__head">
         <span class="dev__title">Capabilities</span>
         <span class="dev__count">{{ capabilities.length }}</span>
@@ -43,7 +43,7 @@
       </div>
     </section>
 
-    <aside class="dev__side">
+    <aside class="dev__side inspector-panel">
       <div class="dev__side-head"><b>Call log</b></div>
       <div class="dev__side-body">
         <div class="dev__log" v-for="row in log" :key="row.id">

@@ -24,31 +24,37 @@
 <style>
 /* App-wide surface tokens: the shell chrome and every page read them from here. */
 .app-frame {
-  --font: "Segoe UI", "PingFang SC", system-ui, -apple-system, sans-serif;
+  --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Consolas, monospace;
-  --panel: #ffffff;
-  --chat: #f6f7f9;
-  --soft: #f2f4f7;
-  --field: #eef1f5;
-  --hover: rgba(15, 23, 42, 0.05);
-  --line: #e8eaef;
-  --text-1: #101828;
-  --text-2: #475467;
-  --text-3: #98a2b3;
-  --accent: #0a84ff;
-  --accent-hover: #0071e3;
-  --accent-soft: #e8f2ff;
-  --accent-ink: #0a6ad6;
-  --danger: #ff3b30;
-  --rail-bg: rgba(255, 255, 255, 0.72);
-  --shell-bg: #eef1f5;
+  --panel: #fff;
+  --chat: #fff;
+  --soft: #f4f4f6;
+  --field: rgba(33,35,46,.045);
+  --hover: rgba(29,32,40,.055);
+  --line: rgba(28,31,39,.095);
+  --text-1: #1c1c1e;
+  --text-2: #51535b;
+  --text-3: #797b83;
+  --accent: #316ad9;
+  --accent-hover: #2056bd;
+  --accent-soft: #ebf1ff;
+  --accent-ink: #285bb4;
+  --danger: #ce3640;
+  --shell-bg: #f3f4f6;
+  --glass: rgba(250,250,251,.76);
+  --frost: rgba(255,255,255,.87);
+  --rim: rgba(255,255,255,.85);
+  --shadow: 0 7px 30px rgba(24,27,38,.065), 0 2px 5px rgba(24,27,38,.035);
+  color: var(--text-1);
+  font: 14px/1.45 var(--font);
+  isolation: isolate;
 
   position: relative;
   height: 100%;
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background: var(--shell-bg);
+  background: linear-gradient(130deg, var(--shell-bg), var(--panel) 48%);
 }
 /* Invisible resize handles: the page replaces the native sizing frame. */
 .frame-resize {
@@ -112,7 +118,7 @@
   cursor: nwse-resize;
 }
 .app-frame[data-theme="dark"] {
-  --panel: #232733;
+  --panel: #1d1d20;
   --chat: #1a1e26;
   --soft: #2b303b;
   --field: #262b36;
@@ -121,13 +127,27 @@
   --text-1: #e7ebf2;
   --text-2: #a6afc0;
   --text-3: #6f7889;
-  --accent: #0a84ff;
+  --accent: #2075df;
   --accent-hover: #409cff;
   --accent-soft: #1c2a42;
   --accent-ink: #7ab8ff;
   --danger: #ff453a;
-  --rail-bg: rgba(30, 34, 44, 0.8);
-  --shell-bg: #14171d;
+
+  --shell-bg: #121215;
+  --glass: rgba(22,22,25,.86);
+  --frost: rgba(42,42,46,.92);
+  --rim: rgba(255,255,255,.09);
+  --text-3: #95a7be;
+  color-scheme: dark;
+}
+.app-frame *, .app-frame *::before, .app-frame *::after { box-sizing: border-box; }
+.app-frame button { font-family: inherit; }
+.app-frame button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.app-frame[data-maximized="true"] .frame-resize { display: none; }
+.app-frame button { transition: background-color .15s, color .15s, box-shadow .15s; }
+.app-frame * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+@media (prefers-reduced-motion: reduce) {
+  .app-frame * { transition: none; }
 }
 </style>
 

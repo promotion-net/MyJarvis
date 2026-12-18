@@ -1,6 +1,6 @@
 <template>
   <div class="pane">
-    <aside class="contacts__index">
+    <aside class="contacts__index explorer-panel">
       <div class="contacts__index_head">
         <b>Contacts</b>
         <button type="button" class="contacts__add" @click="adding = !adding">＋</button>
@@ -43,7 +43,7 @@
       </button>
       <p v-if="visible.length === 0" class="contacts__list_empty">No people match this filter.</p>
     </section>
-    <aside v-if="activeContact" class="contacts__card">
+    <aside v-if="activeContact" class="contacts__card inspector-panel">
       <div class="contacts__card_top">
         <span :class="'avatar avatar--lg avatar--' + activeContact.tone">{{ activeContact.initials }}</span>
         <div>
