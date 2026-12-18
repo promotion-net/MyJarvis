@@ -1,7 +1,0 @@
-<template>
-  <DocsPage :pageKey="'start'" />
-</template>
-
-<script client>
-export default class DocsStartPage {}
-</script>

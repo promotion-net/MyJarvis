@@ -1,6 +1,5 @@
 packages:
   - projects/packages/*
-  - projects/sites/*
 minimumReleaseAgeExclude:
   - '@vmz/commander@0.3.17'
   - '@vmz/core@0.3.17'
