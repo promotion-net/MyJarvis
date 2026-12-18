@@ -1,6 +1,7 @@
 <template>
   <div class="pane">
     <ChatView
+      :on-toggle-sidebar="onToggleSidebar" :on-toggle-detail="onToggleDetail" :detail-open="detailOpen"
       :messages="messages"
       :conversation-id="activeConversation"
       :assistant="assistant"
@@ -44,6 +45,8 @@ export default class AssistantPane {
   public onSend: ((text: string) => void) | null = null;
   public draft = "";
   public onDraft: ((text: string) => void) | null = null;
+  public onToggleSidebar: (() => void) | null = null;
+  public onToggleDetail: (() => void) | null = null;
   public onCloseDetail: (() => void) | null = null;
 }
 </script>

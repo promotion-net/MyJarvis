@@ -14,45 +14,39 @@
     </div>
 
     <div class="rail__bottom">
-      <button type="button" class="rail__account" :title="account.name" :aria-label="account.name" @click="toggleMenu">
-        <span :class="'avatar avatar--' + account.tone">{{ account.initials }}</span>
-      </button>
       <button v-if="showAdmin" type="button" :class="itemClass('admin')" title="Admin" aria-label="Admin" @click="select('admin')">
         <JarvisIcon name="action.shield" size="lg" />
       </button>
       <button type="button" :class="itemClass('settings')" title="Settings" aria-label="Settings" @click="select('settings')">
         <JarvisIcon name="action.settings" size="lg" />
       </button>
+      <button type="button" class="rail__item rail__profile" :title="account.name" :aria-label="'Switch account: ' + account.name"
+        :aria-expanded="menuOpen" @click="toggleMenu">
+        <span class="avatar">{{ account.initials }}<i v-if="connected" class="rail__presence"></i></span>
+      </button>
     </div>
-    <AccountMenu
-      v-if="menuOpen"
-      :accounts="accounts"
-      :current="accountId"
-      :on-pick="pickAccount"
-      :on-close="closeMenu"
-    />
+    <AccountMenu v-if="menuOpen" :accounts="accounts" :current="account.id" :on-pick="pick" :on-close="closeMenu" />
   </nav>
 </template>
 
 <style>
 .rail {
-  position: relative; z-index: 9; flex: 0 0 60px; display: flex; flex-direction: column;
-  background: var(--rail); backdrop-filter: blur(22px) saturate(115%); user-select: none;
+  position: relative; z-index: 9; flex: 0 0 56px; display: flex; flex-direction: column;
+  background: var(--chat); border-right: 1px solid var(--line); user-select: none;
 }
-.rail__group, .rail__bottom { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 6px 0 12px; }
+.rail__group, .rail__bottom { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 5px 0 8px; }
 .rail__group { min-height: 0; overflow-y: auto; scrollbar-width: none; }
-.rail__bottom { margin-top: auto; }
-.rail__item, .rail__account {
-  flex: none; width: 42px; height: 42px; border-radius: 14px; display: grid; place-items: center;
-  cursor: pointer; background: none; border: none; color: var(--text-2); padding: 0;
+.rail__bottom { margin-top: auto; flex: none; }
+.rail__profile .avatar { width: 32px; height: 32px; background: #ffe4c9; color: #8a461f; position: relative; }
+.rail__presence { position: absolute; bottom: 0; right: -1px; border: 2px solid var(--chat); border-radius: 50%; width: 11px; height: 11px; background: #18c87a; }
+.rail__item {
+  flex: none; width: 42px; height: 42px; border-radius: 7px; display: grid; place-items: center;
+  cursor: pointer; background: none; border: none; color: var(--text-1); padding: 0;
 }
 
-.rail__item:hover, .rail__account:hover { background: var(--hover); color: var(--text-1); }
-.rail .rail__item--on {
-  color: var(--accent); background: var(--frost);
-  box-shadow: 0 2px 9px rgba(36,85,147,.09), inset 0 0 0 1px var(--rim);
-}
-.rail__account .avatar { background: linear-gradient(145deg, #7db7d4, #4c73ac); color: white; }
+.rail__item:hover { background: var(--hover); color: var(--text-1); }
+.rail .rail__item--on { color: var(--accent); }
+.rail .mj-icon { width: 22px; height: 22px; }
 @media (prefers-reduced-motion: no-preference) {
   .rail__item .mj-icon { transition: transform .16s ease-out; }
   .rail__item:active .mj-icon { transform: scale(.91); }
@@ -62,15 +56,41 @@
 <script client>
 export default class NavRail {
   static __vmzHostBox = "contents";
-  public modules: unknown[] = [];
   public accounts: unknown[] = [];
-  public active = "assistant";
-  public accountId = "";
-  public account: { initials?: string; tone?: string; name?: string } = {};
-  public showAdmin = false;
-  public menuOpen = false;
-  public onSelect: ((id: string) => void) | null = null;
+  public account: { id?: string; name?: string; initials?: string } = {};
+  public connected = false;
   public onPickAccount: ((id: string) => void) | null = null;
+  public menuOpen = false;
+  private detachMenu: (() => void) | null = null;
+  public modules: unknown[] = [];
+  public active = "assistant";
+  public showAdmin = false;
+  public onSelect: ((id: string) => void) | null = null;
+
+  toggleMenu() { this.menuOpen = !this.menuOpen; }
+  closeMenu() { this.menuOpen = false; }
+  pick(id: string) { this.onPickAccount?.(id); this.closeMenu(); }
+
+  onMount() {
+    if (typeof window === "undefined") return;
+    const outside = (event: MouseEvent) => {
+      if (this.menuOpen && !(event.target as Element)?.closest(".rail__profile, .rail .menu")) this.closeMenu();
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || !this.menuOpen) return;
+      event.stopPropagation();
+      this.closeMenu();
+      document.querySelector<HTMLButtonElement>(".rail__profile")?.focus();
+    };
+    window.addEventListener("mousedown", outside);
+    window.addEventListener("keydown", escape, true);
+    this.detachMenu = () => {
+      window.removeEventListener("mousedown", outside);
+      window.removeEventListener("keydown", escape, true);
+    };
+  }
+
+  onDestroy() { this.detachMenu?.(); }
 
   itemClass(id: string): string {
     let cls = "rail__item";
@@ -80,19 +100,6 @@ export default class NavRail {
 
   select(id: string) {
     this.onSelect?.(id);
-  }
-
-  toggleMenu() {
-    this.menuOpen = !this.menuOpen;
-  }
-
-  closeMenu() {
-    this.menuOpen = false;
-  }
-
-  pickAccount(id: string) {
-    this.onPickAccount?.(id);
-    this.menuOpen = false;
   }
 }
 </script>

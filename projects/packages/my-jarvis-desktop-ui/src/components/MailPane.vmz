@@ -126,8 +126,8 @@
 .mail__folders_badge {
   min-width: 18px;
   border-radius: 999px;
-  background: var(--accent-ink);
-  color: var(--panel);
+  background: #e25045;
+  color: white;
   font-size: 10.5px;
   text-align: center;
   padding: 1px 5px;

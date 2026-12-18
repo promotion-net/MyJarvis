@@ -1,6 +1,5 @@
 <template>
   <div class="app-frame" :data-theme="theme">
-    <TitleBar />
     <slot />
     <ContextMenu
       v-if="menuOpen"
@@ -27,30 +26,26 @@
   --font: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "PingFang SC", system-ui, -apple-system, sans-serif;
   --font-mono: ui-monospace, "JetBrains Mono", "SF Mono", Consolas, monospace;
   --panel: #fff;
-  --rail: rgba(225,239,255,.45);
-  --mist: #d5eaff;
-  --glow: #e4e3ff;
-  --surface: rgba(255,255,255,.68);
-  --active-tab: #fff;
-  --tab-shadow: 0 2px 7px rgba(46,81,122,.075);
-  --chat: #fff;
-  --soft: #f3f7fb;
-  --field: rgba(74,108,148,.065);
-  --hover: rgba(61,125,183,.085);
-  --line: rgba(57,88,125,.09);
-  --text-1: #202b3b;
-  --text-2: #506077;
-  --text-3: #68798f;
-  --accent: #2585ef;
-  --accent-hover: #2056bd;
-  --accent-soft: #e3f1ff;
-  --accent-ink: #1166bf;
-  --danger: #ce3640;
-  --shell-bg: #edf5fc;
-  --glass: rgba(248,252,255,.66);
-  --frost: rgba(255,255,255,.87);
-  --rim: rgba(255,255,255,.85);
-  --shadow: 0 10px 32px rgba(42,87,137,.075), 0 2px 6px rgba(32,75,117,.045);
+  --chat: var(--panel);
+  --shell-bg: var(--panel);
+  --glass: var(--panel);
+  --received: var(--panel);
+  --sent: #dcf8ec;
+  --bubble-line: #e1ebe7;
+  --frost: rgba(255,255,255,.97);
+  --soft: #f5fbf9;
+  --field: #fff;
+  --hover: #f4faf8;
+  --line: rgba(31,57,49,.085);
+  --text-1: #151c1b;
+  --text-2: #35443f;
+  --text-3: #65736f;
+  --accent: #008eec;
+  --accent-hover: #0079cf;
+  --accent-soft: #eaf9f2;
+  --accent-ink: #12644e;
+  --danger: #d63b36;
+  --shadow: 0 5px 24px rgba(26,58,47,.1);
   color: var(--text-1);
   font: 14px/1.45 var(--font);
   isolation: isolate;
@@ -60,10 +55,7 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  background:
-    radial-gradient(ellipse 58% 78% at 0 0, var(--mist), transparent 96%),
-    radial-gradient(ellipse 38% 55% at 0 100%, var(--glow), transparent 100%),
-    var(--shell-bg);
+  background: var(--shell-bg);
 }
 /* Invisible resize handles: the page replaces the native sizing frame. */
 .frame-resize {
@@ -127,31 +119,26 @@
   cursor: nwse-resize;
 }
 .app-frame[data-theme="dark"] {
-  --panel: #1d222b;
-  --chat: #1d222b;
-  --soft: #252e3b;
-  --field: rgba(190,212,255,.075);
-  --hover: rgba(255, 255, 255, 0.06);
-  --line: rgba(189,213,255,.1);
-  --text-1: #e7ebf2;
-  --text-2: #a6afc0;
-  --mist: #21364e;
-  --glow: #282944;
-  --rail: rgba(19,28,45,.33);
-  --surface: rgba(50,62,78,.70);
-  --active-tab: #35475e;
-  --tab-shadow: 0 2px 7px rgba(0,0,0,.15);
-  --accent: #519ffa;
-  --accent-hover: #409cff;
-  --accent-soft: #243e5e;
-  --accent-ink: #95caff;
-  --danger: #ff453a;
-
-  --shell-bg: #181e28;
-  --glass: rgba(34,44,58,.63);
-  --frost: rgba(43,53,69,.91);
-  --rim: rgba(255,255,255,.09);
-  --text-3: #95a7be;
+  --panel: #242424;
+  --received: #333;
+  --sent: #214a3f;
+  --bubble-line: #404743;
+  --accent-ink: #9ee6c9;
+  --chat: #222;
+  --shell-bg: #1c1c1c;
+  --glass: #222;
+  --frost: rgba(46,46,46,.96);
+  --soft: #343434;
+  --field: #303030;
+  --hover: rgba(255,255,255,.065);
+  --line: rgba(255,255,255,.085);
+  --text-1: #eee;
+  --text-2: #c5c5c5;
+  --text-3: #a2a2a2;
+  --accent: #169ff5;
+  --accent-hover: #0292e9;
+  --accent-soft: #203c33;
+  --danger: #ff635d;
   color-scheme: dark;
 }
 .app-frame *, .app-frame *::before, .app-frame *::after { box-sizing: border-box; }

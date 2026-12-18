@@ -1,55 +1,55 @@
 <template>
-  <div class="shell">
-    <NavRail :modules="modules" :accounts="accounts" :active="view" :account="currentAccount"
-      :account-id="currentAccount.id" :show-admin="isAdmin" :on-select="selectModule" :on-pick-account="pickAccount" />
-    <main class="workbench" :data-collapsed="compact ? 'yes' : 'no'" :data-view="view" :data-inspector="detailOpen ? 'yes' : 'no'">
-      <header class="strip">
-        <div v-if="hasExplorer" class="strip__explorer">
-          <button class="strip__tool" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar" @click="toggleSidebar"><JarvisIcon name="action.sidebar" size="md" /></button>
-          <span>{{ isMessages ? 'Messages' : 'Explorer' }}</span>
-          <button v-if="isMessages && !compact" class="strip__tool strip__new" title="New conversation" aria-label="New conversation" @click="createConversation">
-            <JarvisIcon name="action.plus" size="md" />
+  <div class="desktop">
+    <TitleBar :on-connection="setConnection" />
+    <div class="shell">
+      <NavRail :accounts="accounts" :account="currentAccount" :on-pick-account="pickAccount" :connected="connected"
+        :modules="modules" :active="view" :show-admin="isAdmin" :on-select="selectModule" />
+      <main class="workbench" :data-collapsed="compact ? 'yes' : 'no'" :data-view="view" :data-inspector="detailOpen ? 'yes' : 'no'">
+        <header v-if="!isMessages || tabs.length > 1" class="strip">
+          <div v-if="hasExplorer" class="strip__explorer">
+            <button class="strip__tool" title="Toggle sidebar (Ctrl+B)" aria-label="Toggle sidebar" @click="toggleSidebar"><JarvisIcon name="action.sidebar" size="md" /></button>
+            <span>{{ isMessages ? 'Messages' : 'Explorer' }}</span>
+          </div>
+          <div class="strip__tabs" role="tablist" aria-label="Open editors">
+            <div v-for="tab in tabs" :key="tab.key" :class="tab.key === activeKey ? 'editor-tab selected' : 'editor-tab'">
+              <button role="tab" :aria-selected="tab.key === activeKey" :title="tab.title" @click="activate(tab.key)">
+                <JarvisIcon :name="tab.icon" size="sm" /><span>{{ tab.title }}</span>
+              </button>
+              <button class="editor-tab__close" :aria-label="'Close ' + tab.title" @click="closeTab(tab.key)"><JarvisIcon name="action.close" size="sm" /></button>
+            </div>
+          </div>
+          <button v-if="hasInspector && !isMessages" class="strip__tool" title="Toggle details (Ctrl+Shift+B)" aria-label="Toggle details" :aria-pressed="detailOpen" @click="toggleDetail">
+            <JarvisIcon name="action.inspector" size="md" />
           </button>
-        </div>
-        <div class="strip__tabs" role="tablist" aria-label="Open editors">
-          <div v-for="tab in tabs" :key="tab.key" :class="tab.key === activeKey ? 'editor-tab selected' : 'editor-tab'">
-            <button role="tab" :aria-selected="tab.key === activeKey" :title="tab.title" @click="activate(tab.key)">
-              <JarvisIcon :name="tab.icon" size="sm" /><span>{{ tab.title }}</span>
-            </button>
-            <button class="editor-tab__close" :aria-label="'Close ' + tab.title" @click="closeTab(tab.key)"><JarvisIcon name="action.close" size="sm" /></button>
+          <button v-if="!isMessages && chiefId" class="strip__tool" title="Chat with Chief" aria-label="Chat with Chief" :aria-pressed="sideChat" @click="toggleChief"><JarvisIcon name="feature.assistant" size="md" /></button>
+        </header>
+        <div class="workbody" @click="onBodyClick">
+          <div v-if="hasExplorer && !compact" class="sash" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" @mousedown="resizeSidebar" @dblclick="resetWidth"></div>
+          <div v-if="isMessages" class="surface">
+            <ConversationList :conversations="visibleConversations" :active-id="activeConversation" :loading="loadingConversations"
+              :on-create="createConversation" :error="chatError" :query="searchQuery" :on-search="onSearch" :on-retry="refreshConversations" :on-select="openConversation" />
+          </div>
+          <div v-if="visited.includes('mail')" :class="view === 'mail' ? 'surface' : 'inactive'"><MailPane /></div>
+          <div v-if="visited.includes('docs')" :class="view === 'docs' ? 'surface' : 'inactive'"><DocsPane /></div>
+          <div v-if="visited.includes('space')" :class="view === 'space' ? 'surface' : 'inactive'"><SpacePane /></div>
+          <div v-if="visited.includes('agents')" :class="view === 'agents' ? 'surface' : 'inactive'"><AgentSettings :on-open-messages="showMessages" /></div>
+          <div v-if="visited.includes('calendar')" :class="view === 'calendar' ? 'surface' : 'inactive'"><CalendarPane :on-open-meeting="showMeetings" /></div>
+          <div v-if="visited.includes('meetings')" :class="view === 'meetings' ? 'surface' : 'inactive'"><MeetingsPane /></div>
+          <div v-if="visited.includes('contacts')" :class="view === 'contacts' ? 'surface' : 'inactive'"><ContactsPane /></div>
+          <div v-if="visited.includes('dev')" :class="view === 'dev' ? 'surface' : 'inactive'"><DevConsole /></div>
+          <div v-if="visited.includes('admin')" :class="view === 'admin' ? 'surface' : 'inactive'"><AdminPane :on-open-dev="showDev" /></div>
+          <div v-if="visited.includes('settings')" :class="view === 'settings' ? 'surface' : 'inactive'"><SettingsPane :scenario="scenario" :on-scenario="applyScenario" /></div>
+          <div v-if="!view" class="blank"><button @click="showQuick"><JarvisIcon name="action.search" size="md" /> Quick Open · Ctrl K</button></div>
+          <div v-if="isMessages || sideChat" :class="isMessages ? 'primary-chat' : 'side-chat'">
+            <AssistantPane :messages="messages" :active-conversation="activeConversation" :title="chatTitle" :subtitle="chatSubtitle"
+              :sending="sending" :loading="loadingConversations" :draft="draft" :on-draft="updateDraft" :on-send="sendChat"
+              :detail-open="isMessages && detailOpen" :assistant="isAssistant" :on-toggle-detail="toggleDetail" :on-toggle-sidebar="toggleSidebar" :on-close-detail="closeDetail" />
+            <div v-if="sideChat && chatError" class="side-chat__error" :title="chatError">Could not sync this conversation.</div>
+            <button v-if="sideChat" class="side-chat__close strip__tool" title="Close assistant" @click="toggleChief"><JarvisIcon name="action.close" size="md" /></button>
           </div>
         </div>
-        <button v-if="hasInspector" class="strip__tool" title="Toggle details (Ctrl+Shift+B)" aria-label="Toggle details" :aria-pressed="detailOpen" @click="toggleDetail">
-          <JarvisIcon name="action.inspector" size="md" />
-        </button>
-        <button v-if="!isMessages && chiefId" class="strip__tool" title="Chat with Chief" aria-label="Chat with Chief" :aria-pressed="sideChat" @click="toggleChief"><JarvisIcon name="feature.assistant" size="md" /></button>
-      </header>
-      <div class="workbody" @click="onBodyClick">
-        <div v-if="hasExplorer && !compact" class="sash" role="separator" aria-label="Resize sidebar" aria-orientation="vertical" @mousedown="resizeSidebar" @dblclick="resetWidth"></div>
-        <div v-if="isMessages" class="surface">
-          <ConversationList :conversations="visibleConversations" :active-id="activeConversation" :loading="loadingConversations"
-            :error="chatError" :query="searchQuery" :on-search="onSearch" :on-retry="refreshConversations" :on-select="openConversation" />
-        </div>
-        <div v-if="visited.includes('mail')" :class="view === 'mail' ? 'surface' : 'inactive'"><MailPane /></div>
-        <div v-if="visited.includes('docs')" :class="view === 'docs' ? 'surface' : 'inactive'"><DocsPane /></div>
-        <div v-if="visited.includes('space')" :class="view === 'space' ? 'surface' : 'inactive'"><SpacePane /></div>
-        <div v-if="visited.includes('agents')" :class="view === 'agents' ? 'surface' : 'inactive'"><AgentSettings :on-open-messages="showMessages" /></div>
-        <div v-if="visited.includes('calendar')" :class="view === 'calendar' ? 'surface' : 'inactive'"><CalendarPane :on-open-meeting="showMeetings" /></div>
-        <div v-if="visited.includes('meetings')" :class="view === 'meetings' ? 'surface' : 'inactive'"><MeetingsPane /></div>
-        <div v-if="visited.includes('contacts')" :class="view === 'contacts' ? 'surface' : 'inactive'"><ContactsPane /></div>
-        <div v-if="visited.includes('dev')" :class="view === 'dev' ? 'surface' : 'inactive'"><DevConsole /></div>
-        <div v-if="visited.includes('admin')" :class="view === 'admin' ? 'surface' : 'inactive'"><AdminPane :on-open-dev="showDev" /></div>
-        <div v-if="visited.includes('settings')" :class="view === 'settings' ? 'surface' : 'inactive'"><SettingsPane :scenario="scenario" :on-scenario="applyScenario" /></div>
-        <div v-if="!view" class="blank"><button @click="showQuick"><JarvisIcon name="action.search" size="md" /> Quick Open · Ctrl K</button></div>
-        <div v-if="isMessages || sideChat" :class="isMessages ? 'primary-chat' : 'side-chat'">
-          <AssistantPane :messages="messages" :active-conversation="activeConversation" :title="chatTitle" :subtitle="chatSubtitle"
-            :sending="sending" :loading="loadingConversations" :draft="draft" :on-draft="updateDraft" :on-send="sendChat"
-            :detail-open="isMessages && detailOpen" :assistant="isAssistant" :on-close-detail="closeDetail" />
-          <div v-if="sideChat && chatError" class="side-chat__error" :title="chatError">Could not sync this conversation.</div>
-          <button v-if="sideChat" class="side-chat__close strip__tool" title="Close assistant" @click="toggleChief"><JarvisIcon name="action.close" size="md" /></button>
-        </div>
-      </div>
-    </main>
+      </main>
+    </div>
     <div v-if="quick" class="quick-backdrop" @click="dismissQuick">
       <div class="quick" role="dialog" aria-label="Quick Open">
         <input class="quick__input" placeholder="Find a module or conversation" aria-label="Quick Open" @input="filterQuick" @keydown="quickKey" />
@@ -71,28 +71,28 @@ body,
   height: 100%;
   overflow: hidden;
 }
+.desktop { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .shell {
   flex: 1 1 auto;
+  background: var(--chat);
   min-height: 0;
   display: flex;
   overflow: hidden;
   color: var(--text-1);
   font-family: var(--font);
   font-size: 13px;
-  background: transparent;
 }
 .workbench { --explorer: 252px; display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .strip, .strip__explorer, .strip__tabs, .editor-tab, .editor-tab button { display: flex; align-items: center; min-width: 0; }
-.strip { height: 46px; flex: none; gap: 3px; padding-right: 12px; }
+.strip { height: 38px; flex: none; gap: 3px; border-bottom: 1px solid var(--line); padding-right: 12px; }
 .strip__explorer { width: var(--explorer); flex: none; height: 100%; gap: 7px; padding-left: 10px; font-weight: 600; font-size: 14px; }
-.strip__new { margin: 0 8px 0 auto; }
 .strip__tabs { flex: 1; height: 100%; gap: 4px; padding: 0 5px; overflow-x: auto; scrollbar-width: none; }
 .strip button, .strip__tool, .blank button, .quick button { border: none; cursor: pointer; background: transparent; color: inherit; font: inherit; }
 .strip__tool, .editor-tab .editor-tab__close { display: grid; place-items: center; padding: 0; width: 28px; height: 28px; flex: none; border-radius: 9px; color: var(--text-2); }
 .strip__tool:hover, .editor-tab:hover, .editor-tab__close:hover, .quick__hit:hover { background: var(--hover); }
 .strip__tool[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-soft); }
-.editor-tab { flex: none; height: 32px; padding-right: 6px; border-radius: 11px; color: var(--text-2); }
-.editor-tab.selected { background: var(--active-tab); box-shadow: var(--tab-shadow); color: var(--text-1); }
+.editor-tab { flex: none; height: 28px; padding-right: 6px; border-radius: 6px; color: var(--text-2); }
+.editor-tab.selected { background: var(--accent-soft); color: var(--text-1); }
 .editor-tab.selected [role="tab"] .mj-icon { color: var(--accent-ink); }
 .editor-tab .editor-tab__close { color: var(--text-3); }
 .editor-tab .editor-tab__close:hover { background: var(--hover); color: var(--text-1); }
@@ -102,18 +102,11 @@ body,
 .editor-tab .editor-tab__close { width: 20px; height: 20px; border-radius: 50%; }
 .editor-tab:not(.selected,:hover,:focus-within) .editor-tab__close { opacity: 0; }
 .workbody, .surface, .primary-chat, .side-chat { display: flex; position: relative; min-width: 0; min-height: 0; flex: 1; overflow: hidden; }
-.workbody { margin: 0 8px 8px 0; border-radius: 17px; background: var(--glass); }
+.workbody { background: var(--chat); }
 .workbody .pane, .workbody .dev, .workbody .agents { background: transparent; }
-.primary-chat, .surface .settings__pane { background: var(--panel); }
-.primary-chat, .surface .pane > section, .surface .dev__main, .surface .agents__form { border-radius: 17px 0 0 17px; }
-.primary-chat .chat { border-radius: inherit; }
 .surface .mail__list { overflow: hidden; }
-.workbench[data-collapsed="yes"] .surface section { border-radius: 0; }
-.workbody .inspector-panel, .workbody .detail { background: var(--glass); }
-.workbody .side-chat .chat { background: transparent; }
-@media (min-width: 1111px) {
-  .workbody .side-chat { background: var(--glass); border: none; }
-}
+.workbody .inspector-panel, .workbody .detail { background: var(--chat); }
+.workbench[data-view="messages"] .strip__explorer { font-weight: 500; }
 @media (prefers-reduced-motion: no-preference) {
   .editor-tab { transition: background-color .16s, box-shadow .16s; }
   .quick, .side-chat { animation: arrive .16s ease-out; }
@@ -122,30 +115,24 @@ body,
 .inactive { display: none; }
 .workbench[data-view="messages"] .surface { flex: none; }
 .surface .explorer-panel {
-  width: var(--explorer); flex: 0 0 var(--explorer); min-width: 0; overflow-y: auto; background: transparent; border-right: 0;
+  width: var(--explorer); flex: 0 0 var(--explorer); min-width: 0; overflow-y: auto; background: var(--chat); border-right: 1px solid var(--line);
 }
 .workbench[data-collapsed="yes"] .surface .explorer-panel,
 .workbench[data-collapsed="yes"] .strip__explorer span { display: none; }
 .workbench[data-collapsed="yes"] .strip__explorer { width: 42px; }
 .sash { position: absolute; z-index: 5; inset: 0 auto 0 calc(var(--explorer) - 3px); width: 6px; cursor: col-resize; }
-.sash:hover, .sash:active { background: var(--accent); opacity: .35; border-radius: 8px; }
+.sash:hover, .sash:active { background: var(--text-3); opacity: .24; border-radius: 8px; }
 .workbench[data-inspector="no"] .surface .inspector-panel { display: none; }
 .side-chat { flex: 0 0 clamp(300px, 29vw, 440px); border-left: 1px solid var(--line); background: var(--panel); }
 .side-chat__error { position: absolute; top: 52px; padding: 8px; color: var(--danger); }
 .side-chat__close { position: absolute; right: 10px; top: 12px; }
-.side-chat .chat__starters, .side-chat .chat__hint { display: none; }
-.side-chat .chat__greeting { flex-direction: column; margin: auto; }
-.side-chat .chat--welcome .chat__stage { flex: 1; padding: 0; margin: 0 auto 16px; display: flex; flex-direction: column; }
-.side-chat .chat__welcome { margin: auto; }
-.side-chat .chat__composer { border-radius: 19px; padding: 12px; }
-.side-chat .chat__input { font-size: 14px; }
-.side-chat .chat__emblem { width: 42px; height: 42px; }
-.side-chat .chat__greeting h1 { font-size: 21px; }
-.side-chat .chat__stage { width: calc(100% - 28px); }
+.side-chat .chat__hint, .side-chat .chat__tools--main { display: none; }
 .side-chat .chat__actions { justify-content: flex-end; }
-.side-chat .bubble { max-width: 92%; }
+.side-chat .bubble { max-width: 88%; }
+.side-chat .chat__head { padding-right: 44px; }
+.side-chat .chat__id { font-size: 15px; }
 .blank { margin: auto; color: var(--text-2); }
-.quick-backdrop { position: absolute; inset: 40px 0 0; z-index: 40; background: rgba(25,42,63,.07); }
+.quick-backdrop { position: absolute; inset: 40px 0 0; z-index: 40; background: rgba(0,0,0,.07); }
 .quick { margin: 6px auto; width: min(520px, 92vw); max-height: 65vh; overflow: auto; border: 1px solid var(--line); border-radius: 16px; padding: 8px; background: var(--frost); backdrop-filter: blur(24px); box-shadow: var(--shadow); }
 .quick__input { width: 100%; border: 1px solid var(--accent); border-radius: 7px; color: inherit; background: var(--field); font: 14px var(--font); padding: 10px; margin-bottom: 5px; outline: none; }
 .quick__hit { width: 100%; display: flex; align-items: center; gap: 10px; height: 34px; border-radius: 6px; }
@@ -161,15 +148,9 @@ body,
   .workbench[data-view="messages"] .surface, .workbody .surface .explorer-panel {
     position: absolute; inset: 0 auto 0 0; z-index: 4; background: var(--panel); box-shadow: var(--shadow);
   }
-  .workbench[data-view="messages"] .surface .explorer-panel { position: static; }
-  .strip .strip__explorer { width: 42px; }
-  .strip .strip__explorer { overflow: hidden; }
+  .workbench[data-view="messages"] .surface .explorer-panel { position: static; background: var(--chat); }
+  .strip .strip__explorer { width: 42px; overflow: hidden; }
   .strip__explorer span { display: none; }
-  .strip .strip__new { display: none; }
-  .workbench[data-view="messages"][data-collapsed="no"] .strip__explorer { width: 74px; }
-  .workbench[data-view="messages"] .strip .strip__new { display: grid; margin: 0; }
-  .shell .chat__starters { display: none; }
-  .shell .chat__greeting { flex-direction: column; }
 }
 .avatar {
   flex: none;
@@ -269,6 +250,8 @@ export default class IndexPage {
   scenario = loadShellScenario();
   modules = applyNav(loadShellScenario(), loadShellNav());
   accounts = defaultAccounts();
+  connected = false;
+  setConnection(connected: boolean) { this.connected = connected; }
   conversations: ConversationDef[] = [];
   messages: ChatMessage[] = [];
   compact = false;

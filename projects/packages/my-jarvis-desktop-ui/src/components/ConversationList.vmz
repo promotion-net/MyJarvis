@@ -1,10 +1,12 @@
 <template>
   <aside class="list explorer-panel">
-    <label class="list__search">
-      <JarvisIcon name="action.search" size="sm" />
-      <input class="list__input" type="search" placeholder="Search chats" aria-label="Search chats" :value="query" @input="onQuery" />
-      <kbd v-if="!query">Ctrl F</kbd>
-    </label>
+    <div class="list__tools">
+      <label class="list__search">
+        <JarvisIcon name="action.search" size="sm" />
+        <input class="list__input" type="search" placeholder="Search chats" aria-label="Search chats" :value="query" @input="onQuery" />
+      </label>
+      <button type="button" class="list__new" aria-label="New conversation" title="New conversation" @click="create"><JarvisIcon name="action.plus" size="md" /></button>
+    </div>
     <div class="list__heading">{{ query ? 'Search results' : 'Recent' }}</div>
     <div class="list__scroll">
       <p v-if="loading" class="list__note">Loading conversations…</p>
@@ -24,39 +26,43 @@
         <span v-else :class="'avatar avatar--md avatar--' + c.tone">{{ c.initials }}</span>
         <span class="list__copy">
           <span class="list__title">{{ c.title }}</span>
-          <span v-if="c.preview" class="list__preview">{{ c.preview }}</span>
+          <span class="list__preview">{{ c.preview || (c.kind === 'assistant' ? 'Personal assistant' : 'No messages yet') }}</span>
         </span>
-        <span v-if="c.time" class="list__time">{{ c.time }}</span>
-        <span v-if="hasUnread(c.unread)" class="list__badge">{{ c.unread }}</span>
+        <span class="list__meta">
+          <span v-if="c.time" class="list__time">{{ c.time }}</span>
+          <span v-if="hasUnread(c.unread)" class="list__badge">{{ c.unread > 99 ? '99+' : c.unread }}</span>
+        </span>
       </button>
     </div>
   </aside>
 </template>
 
 <style>
-.list { min-height: 0; display: flex; flex-direction: column; padding: 8px 10px; }
+.list { min-height: 0; display: flex; flex-direction: column; padding: 0 3px; }
+.list__tools { display: flex; align-items: center; gap: 8px; flex: none; height: 52px; padding: 0 9px; }
+.list__new { display: grid; place-items: center; width: 29px; height: 29px; border-radius: 8px; box-shadow: inset 0 0 0 1px var(--bubble-line); background: var(--field); color: var(--text-2); cursor: pointer; border: 0; padding: 0; }
+.list__new:hover { background: var(--accent-soft); }
+.list__meta { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; min-height: 36px; }
 .list__copy { display: grid; flex: 1; min-width: 0; gap: 2px; }
 .list__preview, .list__time { color: var(--text-3); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list__search {
-  display: flex; align-items: center; flex: none; gap: 7px; height: 34px; padding: 0 9px;
-  border-radius: 12px; background: var(--surface); color: var(--text-3);
+  display: flex; align-items: center; flex: 1; min-width: 0; gap: 4px; height: 29px; padding: 0 9px;
+  border-radius: 8px; box-shadow: inset 0 0 0 1px var(--bubble-line); background: var(--field); color: var(--text-3);
 }
 .list__input { width: 0; flex: 1; font: 13px var(--font); color: var(--text-1); background: transparent; outline: none; border: 0; }
 .list__input::placeholder { color: var(--text-3); }
 .list__search:focus-within { box-shadow: inset 0 0 0 1px var(--accent); }
-.list__search kbd { font: 11px var(--font); white-space: nowrap; }
-.list__search:focus-within kbd { display: none; }
-.list__heading { color: var(--text-3); padding: 17px 10px 8px; font-weight: 500; font-size: 12px; }
+.list__heading { color: var(--text-3); padding: 5px 11px 9px; font-weight: 500; font-size: 12px; }
 .list__scroll { min-height: 0; overflow-y: auto; }
-.list__row { width: 100%; display: flex; align-items: center; gap: 9px; padding: 8px 10px; min-height: 56px; background: none; border: 0; border-radius: 14px; cursor: pointer; color: var(--text-1); text-align: left; font-size: 14px; }
+.list__row { width: 100%; display: flex; align-items: center; gap: 11px; padding: 8px 10px; min-height: 61px; background: none; border: 0; border-radius: 6px; cursor: pointer; color: var(--text-1); text-align: left; font-size: 14px; }
 .list__row:hover { background: var(--hover); }
 .list__row--on, .list__row--on:hover { background: var(--accent-soft); }
-.list__row--on .list__title { font-weight: 600; }
-.list .list__chief { width: 36px; height: 36px; background: linear-gradient(145deg,#56c9fc,#4b83ef 68%,#837ae8); color: white; }
+.list__row .avatar { width: 40px; height: 40px; }
+.list__chief { background: #fff2d7; color: #d88619; }
 .list__chief .mj-icon__shape { fill-opacity: 1; }
-.list__chief .mj-icon__detail { stroke: #4987eb; stroke-width: 2.5; }
+.list__chief .mj-icon__detail { stroke: white; stroke-width: 2.5; }
 .list__title { flex: 1; text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
-.list__badge { color: var(--accent); font-size: 12px; }
+.list__badge { margin-top: auto; padding: 0 5px; border-radius: 9px; background: #e25045; color: white; font-size: 11px; }
 .list__note { font-size: 12px; color: var(--text-2); padding: 0 10px; overflow-wrap: anywhere; }
 .list__note button { background: none; color: var(--accent-ink); border: none; cursor: pointer; }
 @media (max-height: 590px) {
@@ -76,6 +82,8 @@ export default class ConversationList {
   public onSelect: ((id: string) => void) | null = null;
   public onSearch: ((query: string) => void) | null = null;
   public onRetry: (() => void) | null = null;
+  public onCreate: (() => void) | null = null;
+  create() { this.onCreate?.(); }
   retry() { this.onRetry?.(); }
   private searchTimer = 0;
 
